@@ -213,6 +213,13 @@ type app struct {
 	widgetSettingsAt   string
 	widgetSave         widgetWriter
 	widgetHoverPeek    bool
+	overlayAnim        overlayReveal
+	widgetAnim         widgetReveal
+	transitionStop     chan struct{}
+	winOrigX           int
+	winOrigY           int
+	hasWinOrig         bool
+	reduceMotion       bool
 	widgetDragging     bool
 	dragStartCursor    mygo.Point
 	dragStartPos       mygo.Point
@@ -230,6 +237,7 @@ type app struct {
 
 func (a *app) view(c *ui.Context) {
 	c.Root().Background(ui.Transparent)
+	a.reduceMotion = c.Preferences().ReduceMotion
 	p := lightPalette
 	if c.Theme().Dark {
 		p = darkPalette

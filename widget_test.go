@@ -225,10 +225,16 @@ func TestCursorInWidgetOrOverlayBridge(t *testing.T) {
 	if !cursorInWidgetOrOverlay(mygo.Point{X: bot.X + 20, Y: bot.Y + 20}, wb, ob, false) {
 		t.Fatal("cursor inside bot should hit")
 	}
-	// Cursor in the 10px gap between Peek card and bot should stay hit when Peek is open.
+	// Cursor in the narrow bridge gap between Peek card and bot should stay hit when Peek is open.
 	gapPoint := mygo.Point{X: bot.X + 20, Y: bot.Y - 4}
 	if !cursorInWidgetOrOverlay(gapPoint, wb, ob, true) {
 		t.Fatal("cursor in bridge gap should stay hit while Peek is open")
+	}
+	// Moving beside the bot under the wider card should NOT stay hit.
+	cardLeft := ob.X + overlayShadowPad
+	besideBot := mygo.Point{X: cardLeft + 20, Y: bot.Y + 20}
+	if cursorInWidgetOrOverlay(besideBot, wb, ob, true) {
+		t.Fatal("cursor beside bot under card should exit hover")
 	}
 	if cursorInWidgetOrOverlay(mygo.Point{X: 10, Y: 10}, wb, ob, true) {
 		t.Fatal("far cursor should not hit")
@@ -511,5 +517,159 @@ func TestMainWindowNeedsYouShowsSourceSubtitle(t *testing.T) {
 		if !tt.HasText("Wants permission · Claude") {
 			t.Fatalf("main window width=%d missing source subtitle on Needs you card; texts=%v", width, tt.Texts())
 		}
+	}
+}
+
+func TestOverlayScreenAreaAndPeekAnchorGapDockLevel(t *testing.T) {
+	display := mygo.Display{
+		Bounds:   mygo.Rectangle{X: 0, Y: 0, Width: 1440, Height: 900},
+		WorkArea: mygo.Rectangle{X: 0, Y: 25, Width: 1440, Height: 805},
+	}
+	area := overlayScreenArea(display)
+	if area != (mygo.Rectangle{X: 0, Y: 25, Width: 1440, Height: 875}) {
+		t.Fatalf("overlayScreenArea = %+v, want {0 25 1440 875}", area)
+	}
+
+	bounds := widgetDragBounds(display)
+	dockPos := clampWindowPosition(mygo.Point{X: 1300, Y: 880}, bounds, widgetWinSize, widgetWinSize)
+	wb := mygo.Rectangle{X: dockPos.X, Y: dockPos.Y, Width: widgetWinSize, Height: widgetWinSize}
+	bot := widgetBotScreenRect(wb)
+
+	peekH := 110
+	ob, above, _ := layoutOverlayBoundsWithGap(wb, area, peekCardWidth, peekH, overlayAnchorGapForMode(overlayPeek))
+	if !above {
+		t.Fatal("dock-level peek should sit above widget")
+	}
+	cardBottom := ob.Y + ob.Height - overlayShadowPad
+	if gap := bot.Y - cardBottom; gap != peekAnchorGap {
+		t.Fatalf("dock-level peek gap = %d, want %d (bot.Y=%d cardBottom=%d)", gap, peekAnchorGap, bot.Y, cardBottom)
+	}
+	if got := overlayAnchorGapForMode(overlayBubbles); got != overlayAnchorGap {
+		t.Fatalf("callout bubble gap = %d, want %d", got, overlayAnchorGap)
+	}
+}
+
+func TestOverlayRevealEnterExitForPeekAndBubbles(t *testing.T) {
+	var r overlayReveal
+	t0 := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	snap := demoApp().widgetSnapshot()
+
+	// Both Peek and event-triggered Callout Bubbles animate in and out cleanly.
+	for _, mode := range []overlayMode{overlayPeek, overlayBubbles} {
+		r = overlayReveal{}
+		r.setTarget(mode, snap, t0)
+		p0, anim0 := r.eval(t0, false)
+		if !anim0 || p0 != 0 || r.mode != mode {
+			t.Fatalf("mode %v enter start = (%v, %v, mode=%v), want (0, true)", mode, p0, anim0, r.mode)
+		}
+		pMid, animMid := r.eval(t0.Add(overlayEnterDuration/2), false)
+		if !animMid || pMid <= 0 || pMid >= 1 {
+			t.Fatalf("mode %v enter mid = (%v, %v), want 0<p<1 and animating", mode, pMid, animMid)
+		}
+		pEnd, animEnd := r.eval(t0.Add(overlayEnterDuration), false)
+		if animEnd || pEnd != 1 || !r.active {
+			t.Fatalf("mode %v enter end = (%v, %v, active=%v), want (1, false, true)", mode, pEnd, animEnd, r.active)
+		}
+
+		// Exit preserves exit snapshot/mode during fade, then clears once complete.
+		tExit := t0.Add(200 * time.Millisecond)
+		r.setTarget(overlayNone, widgetSnapshot{}, tExit)
+		pExitMid, animExitMid := r.eval(tExit.Add(overlayExitDuration/2), false)
+		if !animExitMid || pExitMid <= 0 || pExitMid >= 1 || r.mode != mode || len(r.snap.visibleAlerts) != len(snap.visibleAlerts) {
+			t.Fatalf("mode %v exit mid = (%v, %v, mode=%v), want preserving snapshot during fade", mode, pExitMid, animExitMid, r.mode)
+		}
+		pExitEnd, animExitEnd := r.eval(tExit.Add(overlayExitDuration), false)
+		if animExitEnd || pExitEnd != 0 || r.active || r.mode != overlayNone {
+			t.Fatalf("mode %v exit end = (%v, %v, active=%v, mode=%v), want (0, false, false, none)", mode, pExitEnd, animExitEnd, r.active, r.mode)
+		}
+	}
+
+	// ReduceMotion snaps immediately.
+	r.setTarget(overlayBubbles, snap, t0)
+	pSnap, animSnap := r.eval(t0, true)
+	if animSnap || pSnap != 1 {
+		t.Fatalf("reduce motion enter = (%v, %v), want (1, false)", pSnap, animSnap)
+	}
+}
+
+func TestWidgetRevealScalingAndOpacity(t *testing.T) {
+	a := demoApp()
+	a.widgetMode = true
+
+	// Zero-value widgetReveal renders at full scale & opacity.
+	tt := ui.NewTester(a.widgetView, widgetWinSize, widgetWinSize)
+	tt.Frame()
+	if tt.Image().RGBAAt(widgetWinSize/2, widgetWinSize/2).A != 255 {
+		t.Fatal("default widgetReveal should render opaque center")
+	}
+
+	// Hidden reveal (opacity <= 0.005) renders transparent stage.
+	a.widgetAnim = widgetReveal{active: true, scale: widgetMinScale, opacity: 0}
+	tt.Frame()
+	if got := tt.Image().RGBAAt(widgetWinSize/2, widgetWinSize/2).A; got != 0 {
+		t.Fatalf("hidden widgetReveal alpha = %d, want 0", got)
+	}
+
+	// Mid-collapse reveal renders smaller translucent avatar cleanly inside stage.
+	a.widgetAnim = widgetReveal{active: true, scale: 0.75, opacity: 0.5}
+	tt.Frame()
+	if got := tt.Image().RGBAAt(widgetWinSize/2, widgetWinSize/2).A; got == 0 || got == 255 {
+		t.Fatalf("mid widgetReveal center alpha = %d, want translucent 0<alpha<255", got)
+	}
+}
+
+func TestOverlayPeekHoverHighlightsWhenWindowUnfocused(t *testing.T) {
+	a := demoApp()
+	a.widgetHoverPeek = true
+	a.overlayPlacedAbove = true
+	snap := a.widgetSnapshot()
+	cw, ch := overlayCardSize(overlayPeek, snap)
+	tt := ui.NewTester(a.overlayView, cw+2*overlayShadowPad, ch+2*overlayShadowPad)
+	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
+	tt.SetFocused(false)
+	tt.Frame()
+
+	homeRect, ok := tt.Find("Open main window")
+	if !ok {
+		t.Fatal("missing Open main window button")
+	}
+	rowRect, ok := tt.Find("search-api")
+	if !ok {
+		t.Fatal("missing search-api row")
+	}
+
+	rectBytes := func(img []byte, stride int, r ui.Rect) []byte {
+		x0, y0 := int(r.X), int(r.Y)
+		x1, y1 := int(r.X+r.W), int(r.Y+r.H)
+		var out []byte
+		for y := y0; y < y1; y++ {
+			off := y*stride + x0*4
+			out = append(out, img[off:off+(x1-x0)*4]...)
+		}
+		return out
+	}
+
+	baseImg := tt.Image()
+	homeBefore := rectBytes(baseImg.Pix, baseImg.Stride, homeRect)
+	rowBefore := rectBytes(baseImg.Pix, baseImg.Stride, rowRect)
+
+	// Hover home icon while overlay window is unfocused.
+	tt.Move(homeRect.X+homeRect.W/2, homeRect.Y+homeRect.H/2)
+	if tt.Cursor() != ui.CursorPointer {
+		t.Fatalf("home icon hover cursor = %v, want CursorPointer", tt.Cursor())
+	}
+	homeAfter := rectBytes(tt.Image().Pix, tt.Image().Stride, homeRect)
+	if bytes.Equal(homeBefore, homeAfter) {
+		t.Fatal("hovering Open main window icon in unfocused overlay produced no visual change")
+	}
+
+	// Hover session row while overlay window is unfocused.
+	tt.Move(rowRect.X+rowRect.W/2, rowRect.Y+rowRect.H/2)
+	if tt.Cursor() != ui.CursorPointer {
+		t.Fatalf("session row hover cursor = %v, want CursorPointer", tt.Cursor())
+	}
+	rowAfter := rectBytes(tt.Image().Pix, tt.Image().Stride, rowRect)
+	if bytes.Equal(rowBefore, rowAfter) {
+		t.Fatal("hovering session row in unfocused overlay produced no visual change")
 	}
 }

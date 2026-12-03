@@ -18,8 +18,8 @@ const (
 	widgetSeed           = uint32(0x53706172) // "Spar"
 
 	widgetHoverEnterDelay = 180 * time.Millisecond
-	widgetHoverExitDelay  = 250 * time.Millisecond
-	widgetHoverPollEvery  = 80 * time.Millisecond
+	widgetHoverExitDelay  = 80 * time.Millisecond
+	widgetHoverPollEvery  = 40 * time.Millisecond
 	widgetDragThreshold   = 4
 
 	maxStackedBubbles    = 3
@@ -33,6 +33,7 @@ const (
 	bubbleCardWidth      = 308
 	overlayShadowPad     = 28
 	overlayAnchorGap     = 10
+	peekAnchorGap        = 6
 	overlayScreenPad     = 12
 	bubbleTailSize       = 11
 )
@@ -275,11 +276,20 @@ func widgetDragBounds(d mygo.Display) mygo.Rectangle {
 	}
 }
 
+// overlayScreenArea keeps the overlay below the top menu bar while allowing it to
+// anchor tightly beside a widget placed at Dock level.
 func overlayScreenArea(d mygo.Display) mygo.Rectangle {
-	if d.WorkArea.Width > 0 && d.WorkArea.Height > 0 {
+	b := d.Bounds
+	if b.Width <= 0 || b.Height <= 0 {
 		return d.WorkArea
 	}
-	return d.Bounds
+	top := max(b.Y, d.WorkArea.Y)
+	return mygo.Rectangle{
+		X:      b.X,
+		Y:      top,
+		Width:  b.Width,
+		Height: max(0, b.Y+b.Height-top),
+	}
 }
 
 func clampWindowPosition(pos mygo.Point, bounds mygo.Rectangle, w, h int) mygo.Point {
@@ -305,10 +315,21 @@ func widgetBotScreenRect(widgetBounds mygo.Rectangle) mygo.Rectangle {
 	}
 }
 
+func overlayAnchorGapForMode(mode overlayMode) int {
+	if mode == overlayPeek {
+		return peekAnchorGap
+	}
+	return overlayAnchorGap
+}
+
 // layoutOverlayBounds places an overlay card of size (contentW, contentH) above or below the
 // visible Master Bot inside workArea, returning the padded window bounds, whether the card
 // sits above the bot, and the pointer tail's distance from the card's right edge.
 func layoutOverlayBounds(widgetBounds, workArea mygo.Rectangle, contentW, contentH int) (bounds mygo.Rectangle, placedAbove bool, tailRight float32) {
+	return layoutOverlayBoundsWithGap(widgetBounds, workArea, contentW, contentH, overlayAnchorGap)
+}
+
+func layoutOverlayBoundsWithGap(widgetBounds, workArea mygo.Rectangle, contentW, contentH, anchorGap int) (bounds mygo.Rectangle, placedAbove bool, tailRight float32) {
 	bot := widgetBotScreenRect(widgetBounds)
 	botCenterX := bot.X + bot.Width/2
 
@@ -326,8 +347,8 @@ func layoutOverlayBounds(widgetBounds, workArea mygo.Rectangle, contentW, conten
 		}
 	}
 
-	aboveY := bot.Y - overlayAnchorGap - contentH
-	belowY := bot.Y + bot.Height + overlayAnchorGap
+	aboveY := bot.Y - anchorGap - contentH
+	belowY := bot.Y + bot.Height + anchorGap
 	placedAbove = true
 	cardY := aboveY
 
@@ -344,8 +365,8 @@ func layoutOverlayBounds(widgetBounds, workArea mygo.Rectangle, contentW, conten
 			placedAbove = false
 			cardY = belowY
 		default:
-			roomAbove := bot.Y - overlayScreenPad - overlayAnchorGap
-			roomBelow := (workArea.Y + workArea.Height - overlayScreenPad) - (bot.Y + bot.Height + overlayAnchorGap)
+			roomAbove := bot.Y - overlayScreenPad - anchorGap
+			roomBelow := (workArea.Y + workArea.Height - overlayScreenPad) - (bot.Y + bot.Height + anchorGap)
 			if roomBelow > roomAbove {
 				placedAbove = false
 				cardY = belowY
@@ -381,7 +402,7 @@ func rectContainsPoint(r mygo.Rectangle, p mygo.Point, pad int) bool {
 // card, or the gap bridging the two so moving from the bot into Peek never flickers closed.
 func cursorInWidgetOrOverlay(cursor mygo.Point, widgetBounds, overlayBounds mygo.Rectangle, peekOpen bool) bool {
 	bot := widgetBotScreenRect(widgetBounds)
-	if rectContainsPoint(bot, cursor, 8) {
+	if rectContainsPoint(bot, cursor, 4) {
 		return true
 	}
 	if !peekOpen || overlayBounds.Width <= 0 || overlayBounds.Height <= 0 {
@@ -393,15 +414,24 @@ func cursorInWidgetOrOverlay(cursor mygo.Point, widgetBounds, overlayBounds mygo
 		Width:  overlayBounds.Width - 2*overlayShadowPad,
 		Height: overlayBounds.Height - 2*overlayShadowPad,
 	}
-	if rectContainsPoint(card, cursor, 6) {
+	if rectContainsPoint(card, cursor, 2) {
 		return true
 	}
-	bridgeTop := min(bot.Y, card.Y+card.Height)
-	bridgeBottom := max(bot.Y+bot.Height, card.Y)
-	bridgeLeft := min(bot.X, card.X)
-	bridgeRight := max(bot.X+bot.Width, card.X+card.Width)
-	if cursor.X >= bridgeLeft && cursor.X <= bridgeRight && cursor.Y >= bridgeTop && cursor.Y <= bridgeBottom {
-		return true
+	var bridgeTop, bridgeBottom int
+	switch {
+	case card.Y+card.Height <= bot.Y:
+		bridgeTop = card.Y + card.Height
+		bridgeBottom = bot.Y
+	case bot.Y+bot.Height <= card.Y:
+		bridgeTop = bot.Y + bot.Height
+		bridgeBottom = card.Y
+	default:
+		return false
 	}
-	return false
+	bridgeLeft := max(card.X, bot.X-4)
+	bridgeRight := min(card.X+card.Width, bot.X+bot.Width+4)
+	if bridgeLeft > bridgeRight {
+		bridgeLeft, bridgeRight = bot.X, bot.X+bot.Width
+	}
+	return cursor.X >= bridgeLeft && cursor.X <= bridgeRight && cursor.Y >= bridgeTop && cursor.Y <= bridgeBottom
 }

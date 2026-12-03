@@ -172,10 +172,12 @@ func main() {
 			Content:       ui.View(a.overlayView),
 		})
 		overlayWin.SetVisibleOnAllWorkspaces(true)
+		configureFloatingOverlayWindow(overlayWin)
 		a.overlayWin = overlayWin
 
 		mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
 			a.quitting = true
+			a.stopModeTransition()
 			a.stopHoverWatcher()
 		})
 		win.OnClose(func(e *mygo.CloseEvent) {
@@ -207,6 +209,7 @@ func main() {
 		var closed atomic.Bool
 		win.OnClosed(func() {
 			closed.Store(true)
+			a.stopModeTransition()
 			a.stopHoverWatcher()
 		})
 		last := a.groups

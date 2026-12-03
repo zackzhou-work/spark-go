@@ -52,9 +52,15 @@ func (a *app) syncWidget() {
 // and the native context menu.
 func (a *app) widgetView(c *ui.Context) {
 	c.Root().Background(ui.Transparent)
+	a.reduceMotion = c.Preferences().ReduceMotion
 	p := a.currentPalette(c)
 	snap := a.widgetSnapshot()
 	ch := a.widgetCharacter()
+
+	scale, opacity := a.widgetAnim.current()
+	if opacity <= 0.005 {
+		return
+	}
 
 	stroke := ui.Hex("#FFFFFF")
 	dropShadow := ui.Hex("#000000").Alpha(0.24)
@@ -68,13 +74,13 @@ func (a *app) widgetView(c *ui.Context) {
 	pr.fill = p.primary
 	pr.ink = p.onPrimary
 	pr.sep = stroke
-	pr.sepScale = 0.14
+	pr.sepScale = 0.08
 	pr.shadow = dropShadow
 
 	stage := ui.Box(c).Size(widgetWinSize, widgetWinSize).Center()
 
 	stage.Children(func() {
-		hit := ui.Box(c).Key("widget-hit").Size(68, 68).Center().
+		hit := ui.Box(c).Key("widget-hit").Size(68, 68).Center().Opacity(opacity).
 			Label("Spark floating widget")
 
 		hit.HandleInput(func(ev ui.InputEvent) bool {
@@ -105,6 +111,7 @@ func (a *app) widgetView(c *ui.Context) {
 					if !a.dragMoved && math.Hypot(float64(offX), float64(offY)) >= widgetDragThreshold {
 						a.dragMoved = true
 						a.widgetHoverPeek = false
+						a.overlayAnim = overlayReveal{}
 						if a.overlayWin != nil && a.overlayWin.IsVisible() {
 							a.overlayWin.Hide()
 						}
@@ -157,7 +164,7 @@ func (a *app) widgetView(c *ui.Context) {
 		})
 
 		hit.Children(func() {
-			trackedAvatar(c, &a.widgetMoods, "widget", "Spark widget, "+widgetMoodLabel(snap.mood), ch, widgetSeed, snap.mood, pr, widgetAvatarSize, false)
+			trackedAvatar(c, &a.widgetMoods, "widget", "Spark widget, "+widgetMoodLabel(snap.mood), ch, widgetSeed, snap.mood, pr, widgetAvatarSize*scale, false)
 		})
 	})
 }
@@ -203,6 +210,142 @@ func overlayCardSize(mode overlayMode, snap widgetSnapshot) (w, h int) {
 	}
 }
 
+const (
+	overlayEnterDuration = 160 * time.Millisecond
+	overlayExitDuration  = 120 * time.Millisecond
+	overlaySlideOffset   = float32(8)
+
+	winCollapseDuration    = 140 * time.Millisecond
+	winExpandDuration      = 180 * time.Millisecond
+	widgetCollapseDuration = 200 * time.Millisecond
+	widgetCollapseDelay    = 30 * time.Millisecond
+	widgetExpandDuration   = 110 * time.Millisecond
+	winSlideDistance       = 10
+	widgetMinScale         = float32(0.62)
+)
+
+// widgetReveal scales and fades the floating bot inside its transparent stage during
+// collapse and expand transitions. Zero value renders at full size and opacity.
+type widgetReveal struct {
+	active  bool
+	scale   float32
+	opacity float32
+}
+
+func (r widgetReveal) current() (scale, opacity float32) {
+	if !r.active {
+		return 1, 1
+	}
+	return r.scale, r.opacity
+}
+
+func easeOutBackSoft(t float32) float32 {
+	const c1 = 1.1
+	const c3 = c1 + 1
+	u := t - 1
+	return 1 + c3*u*u*u + c1*u*u
+}
+
+func clamp01(v float32) float32 {
+	return min(max(v, 0), 1)
+}
+
+// overlayReveal drives both Hover Peek cards and Needs-You callout bubbles through
+// smooth enter and exit transitions across overlay window show/hide boundaries.
+type overlayReveal struct {
+	open   bool
+	active bool
+	mode   overlayMode
+	snap   widgetSnapshot
+	from   float32
+	value  float32
+	start  time.Time
+	dur    time.Duration
+}
+
+func (r *overlayReveal) setTarget(mode overlayMode, snap widgetSnapshot, now time.Time) {
+	if mode != overlayNone {
+		prevMode := r.mode
+		r.mode = mode
+		r.snap = snap
+		if r.open && prevMode == mode {
+			if !r.active {
+				r.active = true
+				r.from = r.value
+				r.start = now
+				r.dur = overlayEnterDuration
+			}
+			return
+		}
+		cur := float32(0)
+		if r.open && prevMode == mode {
+			cur, _ = r.eval(now, false)
+		} else if prevMode == overlayNone && r.active {
+			cur, _ = r.eval(now, false)
+		}
+		r.open = true
+		r.active = true
+		r.from = cur
+		r.start = now
+		r.dur = overlayEnterDuration
+		return
+	}
+	if !r.open {
+		return
+	}
+	cur, _ := r.eval(now, false)
+	r.open = false
+	r.from = cur
+	r.start = now
+	r.dur = overlayExitDuration
+	r.active = cur > 0.005
+	if !r.active {
+		r.mode = overlayNone
+		r.snap = widgetSnapshot{}
+	}
+}
+
+func (r *overlayReveal) eval(now time.Time, reduceMotion bool) (progress float32, animating bool) {
+	if reduceMotion {
+		if r.open {
+			r.value = 1
+			r.active = true
+		} else {
+			r.value = 0
+			r.active = false
+			r.mode = overlayNone
+			r.snap = widgetSnapshot{}
+		}
+		return r.value, false
+	}
+	if !r.active {
+		return r.value, false
+	}
+	to := bool01(r.open)
+	t := float32(now.Sub(r.start)) / float32(max(r.dur, time.Millisecond))
+	if t >= 1 {
+		r.value = to
+		if !r.open {
+			r.active = false
+			r.mode = overlayNone
+			r.snap = widgetSnapshot{}
+		}
+		return r.value, false
+	}
+	if t < 0 {
+		t = 0
+	}
+	r.value = r.from + (to-r.from)*ui.EaseOut(t)
+	return r.value, true
+}
+
+func overlayShadowColor(dark bool) ui.Color {
+	if dark {
+		return ui.Hex("#000000").Alpha(0.38)
+	}
+	return ui.Hex("#000000").Alpha(0.08)
+}
+
 // syncOverlay positions and toggles the shared overlay window (Hover Peek or Callout
 // Bubbles) without stealing keyboard focus from the user's active application.
 func (a *app) syncOverlay() {
@@ -211,15 +354,31 @@ func (a *app) syncOverlay() {
 	}
 	snap := a.widgetSnapshot()
 	mode := snap.activeOverlayMode(a.widgetHoverPeek)
-	if mode == overlayNone || a.widgetDragging && a.dragMoved {
+	if a.widgetDragging && a.dragMoved {
+		a.overlayAnim = overlayReveal{}
 		if a.overlayWin.IsVisible() {
 			a.overlayWin.Hide()
 		}
 		return
 	}
+	if mode == overlayNone {
+		a.overlayAnim.setTarget(overlayNone, widgetSnapshot{}, time.Now())
+		if a.overlayAnim.active && a.overlayWin.IsVisible() {
+			a.overlayWin.Invalidate()
+			return
+		}
+		if a.overlayWin.IsVisible() {
+			a.overlayWin.Hide()
+			a.overlayWin.SetOpacity(1)
+		}
+		return
+	}
+
+	a.overlayAnim.setTarget(mode, snap, time.Now())
 
 	cw, ch := overlayCardSize(mode, snap)
 	if cw <= 0 || ch <= 0 {
+		a.overlayAnim = overlayReveal{}
 		if a.overlayWin.IsVisible() {
 			a.overlayWin.Hide()
 		}
@@ -228,51 +387,92 @@ func (a *app) syncOverlay() {
 
 	wb := a.widgetWin.Bounds()
 	workArea := overlayScreenArea(mygo.Screen.DisplayMatching(wb))
-	bounds, placedAbove, tailRight := layoutOverlayBounds(wb, workArea, cw, ch)
+	bounds, placedAbove, tailRight := layoutOverlayBoundsWithGap(wb, workArea, cw, ch, overlayAnchorGapForMode(mode))
 	a.overlayPlacedAbove = placedAbove
 	a.overlayTailRight = tailRight
 
+	a.overlayWin.SetOpacity(1)
 	a.overlayWin.SetBounds(bounds)
 	a.overlayWin.Invalidate()
 	if !a.overlayWin.IsVisible() {
 		a.overlayWin.ShowInactive()
 	}
+	orderOverlayBelowWidget(a.overlayWin, a.widgetWin)
 }
 
 // overlayView renders either the Hover Peek Card or the Stacked Needs-You Callout Bubbles
 // inside the transparent padded overlay window.
 func (a *app) overlayView(c *ui.Context) {
 	c.Root().Background(ui.Transparent)
+	a.reduceMotion = c.Preferences().ReduceMotion
 	p := a.currentPalette(c)
 	snap := a.widgetSnapshot()
 	a.cast = castCharacters(a.groups, a.characters)
 	mode := snap.activeOverlayMode(a.widgetHoverPeek)
+	shadowCol := overlayShadowColor(c.Theme().Dark)
 
 	if mode == overlayNone {
+		if !a.overlayAnim.active || a.overlayAnim.mode == overlayNone {
+			return
+		}
+		progress, animating := a.overlayAnim.eval(c.Now(), a.reduceMotion)
+		exitMode := a.overlayAnim.mode
+		exitSnap := a.overlayAnim.snap
+		if animating {
+			c.AnimationFrame()
+		} else if a.overlayWin != nil && a.overlayWin.IsVisible() {
+			mygo.RunOnMain(func() {
+				if a.overlayWin != nil && a.widgetSnapshot().activeOverlayMode(a.widgetHoverPeek) == overlayNone && !a.overlayAnim.active && a.overlayWin.IsVisible() {
+					a.overlayWin.Hide()
+					a.overlayWin.SetOpacity(1)
+				}
+			})
+		}
+		if progress <= 0.005 || exitMode == overlayNone {
+			return
+		}
+		cw, _ := overlayCardSize(exitMode, exitSnap)
+		a.renderOverlayContent(c, p, exitSnap, cw, shadowCol, exitMode, progress, true)
 		return
 	}
 
-	cw, _ := overlayCardSize(mode, snap)
-	shadowCol := ui.Hex("#000000").Alpha(0.08)
-	if c.Theme().Dark {
-		shadowCol = ui.Hex("#000000").Alpha(0.38)
+	if !a.overlayAnim.open || a.overlayAnim.mode != mode {
+		a.overlayAnim.setTarget(mode, snap, c.Now())
+	} else {
+		a.overlayAnim.snap = snap
 	}
-
-	wrap := ui.Column(c).Fill().Padding(overlayShadowPad).Children(func() {
-		switch mode {
-		case overlayPeek:
-			a.peekCardView(c, p, snap, cw, shadowCol)
-		case overlayBubbles:
-			a.calloutBubblesView(c, p, snap, cw, shadowCol)
-		}
-	})
-	_ = wrap
+	progress, animating := a.overlayAnim.eval(c.Now(), a.reduceMotion)
+	if animating {
+		c.AnimationFrame()
+	}
+	cw, _ := overlayCardSize(mode, snap)
+	a.renderOverlayContent(c, p, snap, cw, shadowCol, mode, progress, false)
 }
 
-func (a *app) peekCardView(c *ui.Context, p palette, snap widgetSnapshot, width int, shadowCol ui.Color) {
+func (a *app) renderOverlayContent(c *ui.Context, p palette, snap widgetSnapshot, width int, shadowCol ui.Color, mode overlayMode, progress float32, exiting bool) {
+	offset := overlaySlideOffset * (1 - progress)
+	dy := offset
+	if !a.overlayPlacedAbove {
+		dy = -offset
+	}
+	wrap := ui.Column(c).Fill().Padding(overlayShadowPad+dy, overlayShadowPad, overlayShadowPad-dy, overlayShadowPad)
+	if exiting {
+		wrap.PassThrough()
+	}
+	wrap.Children(func() {
+		switch mode {
+		case overlayPeek:
+			a.peekCardView(c, p, snap, width, shadowCol, progress)
+		case overlayBubbles:
+			a.calloutBubblesView(c, p, snap, width, shadowCol, progress)
+		}
+	})
+}
+
+func (a *app) peekCardView(c *ui.Context, p palette, snap widgetSnapshot, width int, shadowCol ui.Color, opacity float32) {
 	if len(snap.peekRows) == 0 {
 		box := ui.Box(c).Key("peek-card").Width(float32(width)).Height(peekEmptyHeight).Radius(18).
-			Border(1, p.edge).Background(p.bg).Shadow(0, 4, 14, 0, shadowCol)
+			Border(1, p.edge).Background(p.bg).Shadow(0, 4, 14, 0, shadowCol).Opacity(opacity)
 		box.Children(func() {
 			ui.Column(c).Fill().Center().Gap(7).Children(func() {
 				ui.Box(c).Size(26, 26).Radius(13).Background(p.fill).Center().Children(func() {
@@ -288,7 +488,7 @@ func (a *app) peekCardView(c *ui.Context, p palette, snap widgetSnapshot, width 
 	}
 
 	box := ui.Column(c).Key("peek-card").Width(float32(width)).Radius(18).
-		Border(1, p.edge).Background(p.bg).Shadow(0, 4, 14, 0, shadowCol).Padding(8).Gap(2)
+		Border(1, p.edge).Background(p.bg).Shadow(0, 4, 14, 0, shadowCol).Padding(8).Gap(2).Opacity(opacity)
 
 	box.Children(func() {
 		ui.Row(c).Height(peekHeaderHeight).FillWidth().Padding(0, 2, 4, 8).AlignItems(ui.Center).Children(func() {
@@ -316,17 +516,18 @@ func (a *app) peekCardView(c *ui.Context, p palette, snap widgetSnapshot, width 
 func (a *app) peekHomeButton(c *ui.Context, p palette) {
 	btn := ui.ButtonBase(c).Size(24, 24).Radius(12).Center().Cursor(ui.CursorPointer).
 		Label("Open main window").Tooltip("Open main window")
-	btn.Background(animatedStateColor(btn, "peek-open", ui.Transparent, p.fill, p.fillPress, true))
+	hoverInk := btn.Animate("peek-open:ink", bool01(btn.Hovered()), rowHoverFade)
+	btn.Background(animatedStateColor(btn, "peek-open", ui.Transparent, p.fillHover, p.fillPress, true))
 	btn.OnClick(func() { a.expandFromWidget() })
 	btn.Children(func() {
-		ui.Icon(c, homeIcon).Size(14, 14).TextColor(p.sec)
+		ui.Icon(c, homeIcon).Size(14, 14).TextColor(p.sec.Mix(p.strong, hoverInk))
 	})
 }
 
 func (a *app) peekRowView(c *ui.Context, p palette, row widgetPeekRow) {
 	s := row.session
 	hot := row.mood == moodNeedsYou
-	baseBg, hoverBg, pressBg := ui.Transparent, p.rowHover, p.rowPress
+	baseBg, hoverBg, pressBg := ui.Transparent, p.fill, p.fillPress
 	rowH := float32(peekRowHeight(row))
 	radius := float32(11)
 	avatarSize := float32(24)
@@ -387,11 +588,11 @@ func (a *app) peekRowView(c *ui.Context, p palette, row widgetPeekRow) {
 	})
 }
 
-func (a *app) calloutBubblesView(c *ui.Context, p palette, snap widgetSnapshot, width int, shadowCol ui.Color) {
+func (a *app) calloutBubblesView(c *ui.Context, p palette, snap widgetSnapshot, width int, shadowCol ui.Color, opacity float32) {
 	if len(snap.visibleAlerts) == 0 {
 		return
 	}
-	col := ui.Column(c).Width(float32(width)).Gap(8).AlignItems(ui.End)
+	col := ui.Column(c).Width(float32(width)).Gap(8).AlignItems(ui.End).Opacity(opacity)
 	col.Children(func() {
 		renderOverflow := func() {
 			if snap.overflowAlerts <= 0 {
@@ -538,6 +739,48 @@ func (a *app) bubbleDismissButton(c *ui.Context, p palette, s monitor.SessionIte
 	})
 }
 
+func (a *app) stopModeTransition() {
+	if a.transitionStop != nil {
+		close(a.transitionStop)
+		a.transitionStop = nil
+	}
+}
+
+func (a *app) startModeTransition(step func(elapsed time.Duration) (done bool)) {
+	a.stopModeTransition()
+	stop := make(chan struct{})
+	a.transitionStop = stop
+	start := time.Now()
+	if step(0) {
+		a.stopModeTransition()
+		return
+	}
+	go func() {
+		ticker := time.NewTicker(16 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-stop:
+				return
+			case now := <-ticker.C:
+				mygo.RunOnMain(func() {
+					select {
+					case <-stop:
+						return
+					default:
+					}
+					if step(now.Sub(start)) {
+						if a.transitionStop == stop {
+							close(stop)
+							a.transitionStop = nil
+						}
+					}
+				})
+			}
+		}
+	}()
+}
+
 func (a *app) collapseToWidget() {
 	if a.onCollapse != nil {
 		a.onCollapse()
@@ -545,20 +788,94 @@ func (a *app) collapseToWidget() {
 	if a.widgetWin == nil {
 		return
 	}
+	a.stopModeTransition()
 	a.widgetMode = true
 	a.widgetHoverPeek = false
+	a.overlayAnim = overlayReveal{}
 	a.closeCharacterEditor()
 	a.saveWidgetCollapsed(true)
 
-	if a.win != nil && a.win.IsVisible() {
-		a.win.Hide()
+	if a.reduceMotion {
+		a.widgetAnim = widgetReveal{}
+		if a.win != nil && a.win.IsVisible() {
+			a.win.Hide()
+			if a.hasWinOrig {
+				a.win.SetPosition(a.winOrigX, a.winOrigY)
+				a.hasWinOrig = false
+			}
+			a.win.SetOpacity(1)
+		}
+		a.widgetWin.Invalidate()
+		if !a.widgetWin.IsVisible() {
+			a.widgetWin.ShowInactive()
+		}
+		a.syncOverlay()
+		a.startHoverWatcher()
+		return
 	}
+
+	var fadeWin bool
+	var startOpacity float32
+	var startOffset int
+	if a.win != nil && a.win.IsVisible() {
+		fadeWin = true
+		if !a.hasWinOrig {
+			x, y := a.win.Position()
+			a.winOrigX, a.winOrigY, a.hasWinOrig = x, y, true
+		}
+		startOpacity = float32(a.win.Opacity())
+		_, curY := a.win.Position()
+		startOffset = curY - a.winOrigY
+	}
+
+	a.widgetAnim = widgetReveal{active: true, scale: widgetMinScale, opacity: 0}
 	a.widgetWin.Invalidate()
 	if !a.widgetWin.IsVisible() {
 		a.widgetWin.ShowInactive()
 	}
 	a.syncOverlay()
 	a.startHoverWatcher()
+
+	a.startModeTransition(func(elapsed time.Duration) bool {
+		winDone := !fadeWin
+		if fadeWin && a.win != nil {
+			u := clamp01(float32(elapsed) / float32(winCollapseDuration))
+			e := ui.EaseOut(u)
+			if u < 1 {
+				a.win.SetOpacity(float64(startOpacity * (1 - e)))
+				y := a.winOrigY + startOffset + int(math.Round(float64(winSlideDistance-startOffset)*float64(e)))
+				a.win.SetPosition(a.winOrigX, y)
+			} else {
+				if a.win.IsVisible() {
+					a.win.Hide()
+				}
+				a.win.SetPosition(a.winOrigX, a.winOrigY)
+				a.win.SetOpacity(1)
+				a.hasWinOrig = false
+				winDone = true
+			}
+		}
+
+		widgetDone := false
+		wElapsed := elapsed - widgetCollapseDelay
+		if wElapsed <= 0 {
+			a.widgetAnim = widgetReveal{active: true, scale: widgetMinScale, opacity: 0}
+		} else {
+			wu := clamp01(float32(wElapsed) / float32(widgetCollapseDuration))
+			scale := widgetMinScale + (1-widgetMinScale)*easeOutBackSoft(wu)
+			opacity := ui.EaseOut(min(1, wu*1.4))
+			if wu >= 1 {
+				a.widgetAnim = widgetReveal{}
+				widgetDone = true
+			} else {
+				a.widgetAnim = widgetReveal{active: true, scale: scale, opacity: opacity}
+			}
+		}
+		if a.widgetWin != nil {
+			a.widgetWin.Invalidate()
+		}
+		return winDone && widgetDone
+	})
 }
 
 func (a *app) enterWidgetModeOnStartup() {
@@ -566,6 +883,7 @@ func (a *app) enterWidgetModeOnStartup() {
 		return
 	}
 	a.widgetMode = true
+	a.widgetAnim = widgetReveal{}
 	a.widgetWin.Invalidate()
 	a.widgetWin.ShowInactive()
 	a.syncOverlay()
@@ -573,29 +891,110 @@ func (a *app) enterWidgetModeOnStartup() {
 }
 
 func (a *app) expandFromWidget() {
-	if !a.widgetMode && a.win != nil && a.win.IsVisible() {
+	if !a.widgetMode && a.win != nil && a.win.IsVisible() && a.transitionStop == nil {
 		a.win.Show()
 		a.win.Focus()
 		return
 	}
+	a.stopModeTransition()
 	a.widgetMode = false
 	a.widgetHoverPeek = false
+	a.overlayAnim = overlayReveal{}
 	a.widgetDragging = false
 	a.dragMoved = false
 	a.stopHoverWatcher()
 	a.saveWidgetCollapsed(false)
 
-	if a.overlayWin != nil && a.overlayWin.IsVisible() {
-		a.overlayWin.Hide()
+	if a.reduceMotion || a.win == nil {
+		a.widgetAnim = widgetReveal{}
+		if a.overlayWin != nil && a.overlayWin.IsVisible() {
+			a.overlayWin.Hide()
+			a.overlayWin.SetOpacity(1)
+		}
+		if a.widgetWin != nil && a.widgetWin.IsVisible() {
+			a.widgetWin.Hide()
+		}
+		if a.win != nil {
+			if a.hasWinOrig {
+				a.win.SetPosition(a.winOrigX, a.winOrigY)
+				a.hasWinOrig = false
+			}
+			a.win.SetOpacity(1)
+			a.win.Invalidate()
+			a.win.Show()
+			a.win.Focus()
+		}
+		return
 	}
-	if a.widgetWin != nil && a.widgetWin.IsVisible() {
-		a.widgetWin.Hide()
+
+	if !a.hasWinOrig {
+		x, y := a.win.Position()
+		a.winOrigX, a.winOrigY, a.hasWinOrig = x, y, true
 	}
-	if a.win != nil {
+	var startOpacity float32
+	var startOffset int
+	if !a.win.IsVisible() {
+		a.win.SetOpacity(0)
+		a.win.SetPosition(a.winOrigX, a.winOrigY+winSlideDistance)
 		a.win.Invalidate()
 		a.win.Show()
 		a.win.Focus()
+		startOpacity = 0
+		startOffset = winSlideDistance
+	} else {
+		startOpacity = float32(a.win.Opacity())
+		_, curY := a.win.Position()
+		startOffset = curY - a.winOrigY
+		a.win.Focus()
 	}
+
+	startScale, startWidgetOpacity := a.widgetAnim.current()
+	widgetVisible := a.widgetWin != nil && a.widgetWin.IsVisible()
+	overlayVisible := a.overlayWin != nil && a.overlayWin.IsVisible()
+
+	a.startModeTransition(func(elapsed time.Duration) bool {
+		outDone := true
+		wu := clamp01(float32(elapsed) / float32(widgetExpandDuration))
+		we := ui.EaseOut(wu)
+		if widgetVisible && a.widgetWin != nil && a.widgetWin.IsVisible() {
+			if wu < 1 {
+				outDone = false
+				a.widgetAnim = widgetReveal{
+					active:  true,
+					scale:   startScale + (widgetMinScale-startScale)*we,
+					opacity: startWidgetOpacity * (1 - we),
+				}
+				a.widgetWin.Invalidate()
+			} else {
+				a.widgetWin.Hide()
+				a.widgetAnim = widgetReveal{}
+			}
+		}
+		if overlayVisible && a.overlayWin != nil && a.overlayWin.IsVisible() {
+			if wu < 1 {
+				outDone = false
+				a.overlayWin.SetOpacity(float64(1 - we))
+			} else {
+				a.overlayWin.Hide()
+				a.overlayWin.SetOpacity(1)
+			}
+		}
+
+		u := clamp01(float32(elapsed) / float32(winExpandDuration))
+		e := ui.EaseOut(u)
+		winDone := false
+		if u < 1 {
+			a.win.SetOpacity(float64(startOpacity + (1-startOpacity)*e))
+			y := a.winOrigY + int(math.Round(float64(startOffset)*float64(1-e)))
+			a.win.SetPosition(a.winOrigX, y)
+		} else {
+			a.win.SetOpacity(1)
+			a.win.SetPosition(a.winOrigX, a.winOrigY)
+			a.hasWinOrig = false
+			winDone = true
+		}
+		return outDone && winDone
+	})
 }
 
 func (a *app) saveWidgetCollapsed(collapsed bool) {
@@ -612,6 +1011,7 @@ func (a *app) saveWidgetPosition(x, y int) {
 
 func (a *app) quitApp() {
 	a.quitting = true
+	a.stopModeTransition()
 	a.stopHoverWatcher()
 	mygo.App.Quit()
 }
