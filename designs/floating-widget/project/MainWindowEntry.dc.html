@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Collapse Entry &amp; Customizer</title>
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+  </style>
+</helmet>
+<div style="width: 540px; height: 620px; box-sizing: border-box; padding: 26px 28px; display: flex; flex-direction: column; gap: 14px; background: {{canvasBg}}; color: {{strong}};">
+  <!-- Header -->
+  <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;">
+    <div style="display: flex; flex-direction: column; gap: 4px;">
+      <span style="font-size: 11px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: {{sec}};">04 · MAIN WINDOW INTEGRATION</span>
+      <h1 style="margin: 0; font-size: 21px; font-weight: 650; letter-spacing: -0.02em; color: {{strong}};">Collapse Button &amp; Widget Customizer</h1>
+    </div>
+    <button type="button" onClick="{{ toggleTheme }}" style="font-size: 12px; font-weight: 550; padding: 5px 11px; border-radius: 999px; border: 1px solid {{edge}}; background: {{surface}}; color: {{ink}}; cursor: pointer;">{{themeLabel}}</button>
+  </div>
+
+  <!-- Top: Title Bar Addition -->
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <div style="display: flex; align-items: center; justify-content: space-between;">
+      <span style="font-size: 12px; font-weight: 600; color: {{strong}};">Main Window Title Bar</span>
+      <span style="font-size: 11px; color: {{sec}};">Close button / Cmd+W also collapses</span>
+    </div>
+    <div style="border-radius: 14px; background: {{surface}}; border: 1px solid {{edge}}; box-shadow: {{shadowSm}}; padding: 9px 14px; display: flex; align-items: center; justify-content: space-between;">
+      <!-- Traffic Lights -->
+      <div style="display: flex; align-items: center; gap: 8px; width: 64px;">
+        <span style="width: 12px; height: 12px; border-radius: 999px; background: #FF5F56; display: inline-block;"></span>
+        <span style="width: 12px; height: 12px; border-radius: 999px; background: #FFBD2E; display: inline-block;"></span>
+        <span style="width: 12px; height: 12px; border-radius: 999px; background: #27C93F; display: inline-block;"></span>
+      </div>
+      <!-- Segmented Tabs -->
+      <div style="display: inline-flex; align-items: center; gap: 4px;">
+        <span style="font-size: 13px; font-weight: 550; padding: 4px 12px; border-radius: 999px; background: {{chipBg}}; color: {{strong}};">Today</span>
+        <span style="font-size: 13px; font-weight: 500; padding: 4px 12px; color: {{sec}};">All</span>
+      </div>
+      <!-- Right Actions: Collapse to Widget + Pin -->
+      <div style="display: flex; align-items: center; gap: 4px;">
+        <button type="button" aria-label="Collapse to widget" style="width: 28px; height: 28px; border-radius: 999px; border: 1px solid {{edge}}; background: {{chipBg}}; color: {{strong}}; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="2" y="2.5" width="12" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.4" />
+            <rect x="8.5" y="8" width="3.8" height="3.5" rx="1" fill="currentColor" />
+            <path d="M5 5.5 L7.5 7.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+          </svg>
+        </button>
+        <button type="button" aria-label="Keep window on top" style="width: 28px; height: 28px; border-radius: 999px; border: none; background: transparent; color: {{ink}}; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M9.8 2.6 L13.4 6.2 L11.8 7.8 L11.1 7.1 L8.8 9.4 L9.4 11.4 L8.1 12.7 L5.7 10.3 L3.1 12.9 L2.2 12 L4.8 9.4 L2.4 7 L3.7 5.7 L5.7 6.3 L8 4 L7.3 3.3 Z" fill="currentColor" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom: Full Custom Character Sheet (8 Shapes x 11 Colors) -->
+  <div style="flex: 1; border-radius: 20px; padding: 14px 20px; background: {{stageBg}}; border: 1px solid {{line}}; display: flex; align-items: center; justify-content: center;">
+    <div style="width: 344px; border-radius: 18px; background: {{surface}}; border: 1px solid {{edge}}; box-shadow: {{shadow}}; overflow: hidden; display: flex; flex-direction: column;">
+      <!-- Sheet Header -->
+      <div style="padding: 13px 16px 6px 16px; display: flex; align-items: center; justify-content: space-between;">
+        <div style="display: flex; flex-direction: column; gap: 1px;">
+          <span style="font-size: 14px; font-weight: 650; color: {{strong}};">Custom character</span>
+          <span style="font-size: 11px; color: {{sec}};">Floating widget · 8 shapes × 11 colors</span>
+        </div>
+        <button type="button" aria-label="Close" style="width: 24px; height: 24px; border-radius: 999px; border: none; background: transparent; color: {{sec}}; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+          <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5 L9.5 9.5 M9.5 2.5 L2.5 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+        </button>
+      </div>
+
+      <!-- Live Preview Stage -->
+      <div style="padding: 10px 16px 8px 16px; display: flex; justify-content: center;">
+        <svg width="68" height="68" viewBox="0 0 64 64" role="img" aria-label="Widget preview" style="overflow: visible; filter: drop-shadow(0 5px 10px {{botShadow}});">
+          <sc-if value="{{ isCircle }}" hint-placeholder-val="{{ false }}">
+            <circle cx="32" cy="32" r="26" fill="{{pickedColor}}" stroke="{{botStroke}}" stroke-width="4" />
+          </sc-if>
+          <sc-if value="{{ isDroplet }}" hint-placeholder-val="{{ false }}">
+            <path d="M32 6 C46 6 58 18 58 34 C58 49 46 60 32 60 C18 60 6 49 6 34 C6 22 14 14 23 10 C27 8 29 6 32 6 Z" fill="{{pickedColor}}" stroke="{{botStroke}}" stroke-width="4" transform="rotate(-10 32 32)" />
+          </sc-if>
+          <sc-if value="{{ isSquare }}" hint-placeholder-val="{{ true }}">
+            <rect x="6" y="10" width="52" height="44" rx="16" fill="{{pickedColor}}" stroke="{{botStroke}}" stroke-width="4" />
+          </sc-if>
+          <sc-if value="{{ isRice }}" hint-placeholder-val="{{ false }}">
+            <path d="M32 8 C40 8 56 34 57 46 C58 55 48 58 32 58 C16 58 6 55 7 46 C8 34 24 8 32 8 Z" fill="{{pickedColor}}" stroke="{{botStroke}}" stroke-width="4" />
+          </sc-if>
+          <sc-if value="{{ isCloud }}" hint-placeholder-val="{{ false }}">
+            <path d="M18 52 C10 52 5 46 5 39 C5 33 9 28 15 27 C16 17 24 10 34 10 C43 10 50 16 52 24 C57 25 60 30 60 36 C60 45 53 52 44 52 Z" fill="{{pickedColor}}" stroke="{{botStroke}}" stroke-width="4" />
+          </sc-if>
+          <sc-if value="{{ isCapsule }}" hint-placeholder-val="{{ false }}">
+            <rect x="5" y="16" width="54" height="32" rx="16" fill="{{pickedColor}}" stroke="{{botStroke}}" stroke-width="4" />
+          </sc-if>
+          <sc-if value="{{ isStar }}" hint-placeholder-val="{{ false }}">
+            <path d="M32 6 L39 22 L57 24 L43 36 L47 54 L32 45 L17 54 L21 36 L7 24 L25 22 Z" stroke-linejoin="round" fill="{{pickedColor}}" stroke="{{botStroke}}" stroke-width="4" />
+          </sc-if>
+          <sc-if value="{{ isHeart }}" hint-placeholder-val="{{ false }}">
+            <path d="M32 56 C14 44 6 33 6 22 C6 13 13 7 21 7 C26 7 30 10 32 14 C34 10 38 7 43 7 C51 7 58 13 58 22 C58 33 50 44 32 56 Z" fill="{{pickedColor}}" stroke="{{botStroke}}" stroke-width="4" />
+          </sc-if>
+          <circle cx="23" cy="31" r="5.4" fill="#FFFFFF" />
+          <circle cx="41" cy="31" r="5.4" fill="#FFFFFF" />
+          <circle cx="23" cy="31" r="2.7" fill="#1A1918" />
+          <circle cx="41" cy="31" r="2.7" fill="#1A1918" />
+          <path d="M24 41 Q32 47 40 41" stroke="{{faceInk}}" stroke-width="2.8" stroke-linecap="round" fill="none" />
+        </svg>
+      </div>
+
+      <!-- 8-Shape Picker Grid (2 x 4) -->
+      <div style="padding: 4px 16px 8px 16px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px;">
+        <button type="button" onClick="{{ pickCircle }}" aria-label="Circle" style="height: 40px; border-radius: 11px; border: {{sRingCircle}}; background: {{tileBg}}; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+          <svg width="24" height="24" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="24" fill="{{pickedColor}}" /></svg>
+        </button>
+        <button type="button" onClick="{{ pickDroplet }}" aria-label="Droplet" style="height: 40px; border-radius: 11px; border: {{sRingDroplet}}; background: {{tileBg}}; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+          <svg width="24" height="24" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 C46 6 58 18 58 34 C58 49 46 60 32 60 C18 60 6 49 6 34 C6 22 14 14 23 10 C27 8 29 6 32 6 Z" fill="{{pickedColor}}" transform="rotate(-10 32 32)" /></svg>
+        </button>
+        <button type="button" onClick="{{ pickSquare }}" aria-label="Square" style="height: 40px; border-radius: 11px; border: {{sRingSquare}}; background: {{tileBg}}; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+          <svg width="24" height="24" viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="10" width="52" height="44" rx="15" fill="{{pickedColor}}" /></svg>
+        </button>
+        <button type="button" onClick="{{ pickRice }}" aria-label="Rice ball" style="height: 40px; border-radius: 11px; border: {{sRingRice}}; background: {{tileBg}}; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+          <svg width="24" height="24" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 8 C40 8 56 34 57 46 C58 55 48 58 32 58 C16 58 6 55 7 46 C8 34 24 8 32 8 Z" fill="{{pickedColor}}" /></svg>
+        </button>
+        <button type="button" onClick="{{ pickCloud }}" aria-label="Cloud" style="height: 40px; border-radius: 11px; border: {{sRingCloud}}; background: {{tileBg}}; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+          <svg width="24" height="24" viewBox="0 0 64 64" aria-hidden="true"><path d="M18 52 C10 52 5 46 5 39 C5 33 9 28 15 27 C16 17 24 10 34 10 C43 10 50 16 52 24 C57 25 60 30 60 36 C60 45 53 52 44 52 Z" fill="{{pickedColor}}" /></svg>
+        </button>
+        <button type="button" onClick="{{ pickCapsule }}" aria-label="Capsule" style="height: 40px; border-radius: 11px; border: {{sRingCapsule}}; background: {{tileBg}}; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+          <svg width="24" height="24" viewBox="0 0 64 64" aria-hidden="true"><rect x="5" y="16" width="54" height="32" rx="16" fill="{{pickedColor}}" /></svg>
+        </button>
+        <button type="button" onClick="{{ pickStar }}" aria-label="Star" style="height: 40px; border-radius: 11px; border: {{sRingStar}}; background: {{tileBg}}; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+          <svg width="24" height="24" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 L39 22 L57 24 L43 36 L47 54 L32 45 L17 54 L21 36 L7 24 L25 22 Z" fill="{{pickedColor}}" /></svg>
+        </button>
+        <button type="button" onClick="{{ pickHeart }}" aria-label="Heart" style="height: 40px; border-radius: 11px; border: {{sRingHeart}}; background: {{tileBg}}; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+          <svg width="24" height="24" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 56 C14 44 6 33 6 22 C6 13 13 7 21 7 C26 7 30 10 32 14 C34 10 38 7 43 7 C51 7 58 13 58 22 C58 33 50 44 32 56 Z" fill="{{pickedColor}}" /></svg>
+        </button>
+      </div>
+
+      <!-- 11-Color Swatches (matches Spark's exact palette) -->
+      <div style="padding: 4px 16px 12px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 7px;">
+        <button type="button" onClick="{{ pickBlack }}" aria-label="Black" style="width: 22px; height: 22px; border-radius: 999px; border: {{ringBlack}}; background: #000000; cursor: pointer;"></button>
+        <button type="button" onClick="{{ pickBrown }}" aria-label="Brown" style="width: 22px; height: 22px; border-radius: 999px; border: {{ringBrown}}; background: #A16C39; cursor: pointer;"></button>
+        <button type="button" onClick="{{ pickRed }}" aria-label="Red" style="width: 22px; height: 22px; border-radius: 999px; border: {{ringRed}}; background: #FB2C3F; cursor: pointer;"></button>
+        <button type="button" onClick="{{ pickOrange }}" aria-label="Orange" style="width: 22px; height: 22px; border-radius: 999px; border: {{ringOrange}}; background: #FE6A10; cursor: pointer;"></button>
+        <button type="button" onClick="{{ pickYellow }}" aria-label="Yellow" style="width: 22px; height: 22px; border-radius: 999px; border: {{ringYellow}}; background: #FFBF01; cursor: pointer;"></button>
+        <button type="button" onClick="{{ pickGreen }}" aria-label="Green" style="width: 22px; height: 22px; border-radius: 999px; border: {{ringGreen}}; background: #13C16F; cursor: pointer;"></button>
+        <button type="button" onClick="{{ pickTeal }}" aria-label="Teal" style="width: 22px; height: 22px; border-radius: 999px; border: {{ringTeal}}; background: #15B8A3; cursor: pointer;"></button>
+        <button type="button" onClick="{{ pickBlue }}" aria-label="Blue" style="width: 22px; height: 22px; border-radius: 999px; border: {{ringBlue}}; background: #429CFB; cursor: pointer;"></button>
+        <button type="button" onClick="{{ pickPurple }}" aria-label="Purple" style="width: 22px; height: 22px; border-radius: 999px; border: {{ringPurple}}; background: #905AFA; cursor: pointer;"></button>
+        <button type="button" onClick="{{ pickPink }}" aria-label="Pink" style="width: 22px; height: 22px; border-radius: 999px; border: {{ringPink}}; background: #F93498; cursor: pointer;"></button>
+        <button type="button" onClick="{{ pickGray }}" aria-label="Gray" style="width: 22px; height: 22px; border-radius: 999px; border: {{ringGray}}; background: #959595; cursor: pointer;"></button>
+      </div>
+
+      <!-- Sheet Footer -->
+      <div style="padding: 10px 16px; border-top: 1px solid {{line}}; display: flex; align-items: center; justify-content: flex-end; gap: 8px;">
+        <button type="button" style="font-size: 12px; font-weight: 550; padding: 6px 14px; border-radius: 999px; border: none; background: {{chipBg}}; color: {{ink}}; cursor: pointer;">Cancel</button>
+        <button type="button" style="font-size: 12px; font-weight: 600; padding: 6px 16px; border-radius: 999px; border: none; background: {{primary}}; color: {{onPrimary}}; cursor: pointer;">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer Note -->
+  <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: {{sec}};">
+    <span>Reuses existing Custom character editor</span>
+    <span>Default: Yellow Square</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":540,"height":620}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mode: null, color: '#FFBF01', shape: 'square' };
+  }
+  renderVals() {
+    const mode = this.state.mode ?? this.props.theme ?? 'light';
+    const dark = mode === 'dark';
+    const picked = this.state.color;
+    const sh = this.state.shape;
+    const ringOn = dark ? '2.5px solid #F7F6F2' : '2.5px solid #1A1A19';
+    const ringOff = '1px solid rgba(0,0,0,0.12)';
+    const sOn = dark ? '1.8px solid #F7F6F2' : '1.8px solid #1A1A19';
+    const sOff = dark ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(0,0,0,0.07)';
+    return {
+      pickedColor: picked,
+      faceInk: picked === '#000000' ? '#FFFFFF' : '#1A1918',
+      isCircle: sh === 'circle',
+      isDroplet: sh === 'droplet',
+      isSquare: sh === 'square',
+      isRice: sh === 'rice',
+      isCloud: sh === 'cloud',
+      isCapsule: sh === 'capsule',
+      isStar: sh === 'star',
+      isHeart: sh === 'heart',
+      sRingCircle: sh === 'circle' ? sOn : sOff,
+      sRingDroplet: sh === 'droplet' ? sOn : sOff,
+      sRingSquare: sh === 'square' ? sOn : sOff,
+      sRingRice: sh === 'rice' ? sOn : sOff,
+      sRingCloud: sh === 'cloud' ? sOn : sOff,
+      sRingCapsule: sh === 'capsule' ? sOn : sOff,
+      sRingStar: sh === 'star' ? sOn : sOff,
+      sRingHeart: sh === 'heart' ? sOn : sOff,
+      ringBlack: picked === '#000000' ? ringOn : ringOff,
+      ringBrown: picked === '#A16C39' ? ringOn : ringOff,
+      ringRed: picked === '#FB2C3F' ? ringOn : ringOff,
+      ringOrange: picked === '#FE6A10' ? ringOn : ringOff,
+      ringYellow: picked === '#FFBF01' ? ringOn : ringOff,
+      ringGreen: picked === '#13C16F' ? ringOn : ringOff,
+      ringTeal: picked === '#15B8A3' ? ringOn : ringOff,
+      ringBlue: picked === '#429CFB' ? ringOn : ringOff,
+      ringPurple: picked === '#905AFA' ? ringOn : ringOff,
+      ringPink: picked === '#F93498' ? ringOn : ringOff,
+      ringGray: picked === '#959595' ? ringOn : ringOff,
+      themeLabel: dark ? 'Light' : 'Dark',
+      canvasBg: dark ? '#131211' : '#F4F3F1',
+      stageBg: dark ? '#1D1C1A' : '#ECEBE7',
+      surface: dark ? '#1A1918' : '#FFFFFF',
+      tileBg: dark ? '#242321' : '#F6F6F4',
+      strong: dark ? '#F7F6F2' : '#0D0D0D',
+      ink: dark ? '#E6E4DF' : '#34322D',
+      sec: dark ? '#A8A6A0' : '#5C5B58',
+      primary: dark ? '#F2F1ED' : '#1A1A19',
+      onPrimary: dark ? '#1A1918' : '#FFFFFF',
+      chipBg: dark ? 'rgba(255,255,255,0.09)' : 'rgba(55,53,47,0.08)',
+      edge: dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.12)',
+      line: dark ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.08)',
+      shadow: dark ? '0 12px 30px rgba(0,0,0,0.55)' : '0 12px 26px rgba(0,0,0,0.12)',
+      shadowSm: dark ? '0 6px 16px rgba(0,0,0,0.45)' : '0 6px 14px rgba(0,0,0,0.08)',
+      botStroke: dark ? '#F7F6F2' : '#FFFFFF',
+      botShadow: dark ? 'rgba(0,0,0,0.62)' : 'rgba(0,0,0,0.22)',
+      toggleTheme: () => this.setState({ mode: dark ? 'light' : 'dark' }),
+      pickCircle: () => this.setState({ shape: 'circle' }),
+      pickDroplet: () => this.setState({ shape: 'droplet' }),
+      pickSquare: () => this.setState({ shape: 'square' }),
+      pickRice: () => this.setState({ shape: 'rice' }),
+      pickCloud: () => this.setState({ shape: 'cloud' }),
+      pickCapsule: () => this.setState({ shape: 'capsule' }),
+      pickStar: () => this.setState({ shape: 'star' }),
+      pickHeart: () => this.setState({ shape: 'heart' }),
+      pickBlack: () => this.setState({ color: '#000000' }),
+      pickBrown: () => this.setState({ color: '#A16C39' }),
+      pickRed: () => this.setState({ color: '#FB2C3F' }),
+      pickOrange: () => this.setState({ color: '#FE6A10' }),
+      pickYellow: () => this.setState({ color: '#FFBF01' }),
+      pickGreen: () => this.setState({ color: '#13C16F' }),
+      pickTeal: () => this.setState({ color: '#15B8A3' }),
+      pickBlue: () => this.setState({ color: '#429CFB' }),
+      pickPurple: () => this.setState({ color: '#905AFA' }),
+      pickPink: () => this.setState({ color: '#F93498' }),
+      pickGray: () => this.setState({ color: '#959595' }),
+    };
+  }
+}
+</script>
+</body>
+</html>

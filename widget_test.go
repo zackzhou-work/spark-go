@@ -43,7 +43,7 @@ func TestWidgetSettingsRoundTripAndRecovery(t *testing.T) {
 	}
 }
 
-func TestBuildWidgetSnapshotPrioritySnoozeAndDismiss(t *testing.T) {
+func TestBuildWidgetSnapshotPriorityAndSnooze(t *testing.T) {
 	now := time.Now()
 	yesterday := now.Add(-48 * time.Hour)
 
@@ -71,7 +71,7 @@ func TestBuildWidgetSnapshotPrioritySnoozeAndDismiss(t *testing.T) {
 		},
 	}
 
-	snap := buildWidgetSnapshot(groups, nil, nil)
+	snap := buildWidgetSnapshot(groups, nil)
 	if snap.mood != moodNeedsYou || snap.prop.glyph != "!" || snap.prop.count != 1 {
 		t.Fatalf("got mood=%v prop=%+v, want NeedsYou glyph=! count=1", snap.mood, snap.prop)
 	}
@@ -82,25 +82,20 @@ func TestBuildWidgetSnapshotPrioritySnoozeAndDismiss(t *testing.T) {
 		t.Fatalf("caughtUpCount = %d, want 1", snap.caughtUpCount)
 	}
 
-	// Dismissing both alerts hides bubbles while keeping Master Bot in NeedsYou.
-	dismissed := map[string]time.Time{
+	snoozed := map[string]time.Time{
 		sessionKey(groups[0].Sessions[0]): groups[0].Sessions[0].ActivityAt,
 		sessionKey(groups[0].Sessions[1]): groups[0].Sessions[1].ActivityAt,
 	}
-	snapDismissed := buildWidgetSnapshot(groups, nil, dismissed)
-	if snapDismissed.mood != moodNeedsYou || len(snapDismissed.visibleAlerts) != 0 {
-		t.Fatalf("dismissed bubbles should keep Master Bot NeedsYou with 0 visibleAlerts, got mood=%v alerts=%d", snapDismissed.mood, len(snapDismissed.visibleAlerts))
-	}
 
 	// Snoozing both waits drops Master Bot down to Working (from beta).
-	snapSnoozed := buildWidgetSnapshot(groups, dismissed, nil)
+	snapSnoozed := buildWidgetSnapshot(groups, snoozed)
 	if snapSnoozed.mood != moodWorking || len(snapSnoozed.visibleAlerts) != 0 {
 		t.Fatalf("snoozed waits should drop mood to Working, got mood=%v alerts=%d", snapSnoozed.mood, len(snapSnoozed.visibleAlerts))
 	}
 
 	// New activity wakes the snoozed alert back up.
 	groups[0].Sessions[0].ActivityAt = now
-	snapWoken := buildWidgetSnapshot(groups, dismissed, nil)
+	snapWoken := buildWidgetSnapshot(groups, snoozed)
 	if snapWoken.mood != moodNeedsYou || snapWoken.prop.glyph != "?" || len(snapWoken.visibleAlerts) != 1 {
 		t.Fatalf("new activity should wake snoozed question, got mood=%v prop=%+v alerts=%d", snapWoken.mood, snapWoken.prop, len(snapWoken.visibleAlerts))
 	}
@@ -117,7 +112,7 @@ func TestBuildWidgetSnapshotCapsAtThreeBubbles(t *testing.T) {
 			{ID: "local_4", Source: monitor.SourceClaude, Title: "Four", State: monitor.Waiting, IsToday: true, ActivityAt: now.Add(-1 * time.Minute)},
 		},
 	}}
-	snap := buildWidgetSnapshot(groups, nil, nil)
+	snap := buildWidgetSnapshot(groups, nil)
 	if len(snap.visibleAlerts) != 3 || snap.overflowAlerts != 1 {
 		t.Fatalf("got visible=%d overflow=%d, want 3 and 1", len(snap.visibleAlerts), snap.overflowAlerts)
 	}
@@ -208,7 +203,7 @@ func TestWidgetIgnoresPointerTracking(t *testing.T) {
 	img := tt.Image()
 	rowBytes := widgetWinSize * 4
 	for y := range widgetWinSize {
-		leftOff := y*img.Stride
+		leftOff := y * img.Stride
 		rightOff := y*img.Stride + widgetWinSize*4
 		if !bytes.Equal(img.Pix[leftOff:leftOff+rowBytes], img.Pix[rightOff:rightOff+rowBytes]) {
 			t.Fatalf("hovered floating widget at row %d differs from unhovered copy (pointer tracking still active)", y)
@@ -331,6 +326,13 @@ func TestWidgetViewMoodsDragVsClickAndContextMenu(t *testing.T) {
 
 func TestOverlayPeekViewInteractions(t *testing.T) {
 	a := demoApp()
+	for i := range a.groups {
+		for j := range a.groups[i].Sessions {
+			if a.groups[i].Sessions[j].State == monitor.Waiting {
+				a.groups[i].Sessions[j].State = monitor.Unread
+			}
+		}
+	}
 	a.widgetHoverPeek = true
 	snap := a.widgetSnapshot()
 	cw, ch := overlayCardSize(overlayPeek, snap)
@@ -341,7 +343,7 @@ func TestOverlayPeekViewInteractions(t *testing.T) {
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Frame()
 
-	for _, want := range []string{"Agents", "acme-web", "Wants permission · Claude", "search-api", "Respond"} {
+	for _, want := range []string{"Agents", "acme-web", "data-pipeline", "search-api"} {
 		if !tt.HasText(want) {
 			t.Errorf("peek card missing %q; texts=%v", want, tt.Texts())
 		}
@@ -355,11 +357,11 @@ func TestOverlayPeekViewInteractions(t *testing.T) {
 	}
 
 	a.widgetMode = true
-	if err := tt.Click("Respond"); err != nil {
+	if err := tt.Click("acme-web"); err != nil {
 		t.Fatal(err)
 	}
-	if len(tt.OpenedURLs()) != 1 || !strings.Contains(tt.OpenedURLs()[0], "local_2") {
-		t.Fatalf("Respond should open waiting session URL, got %v", tt.OpenedURLs())
+	if len(tt.OpenedURLs()) != 1 || !strings.Contains(tt.OpenedURLs()[0], "local_1") {
+		t.Fatalf("clicking acme-web should open running session URL, got %v", tt.OpenedURLs())
 	}
 	if !a.widgetMode || a.widgetHoverPeek {
 		t.Fatalf("jumping from Peek should stay in widget mode and close Peek, got widgetMode=%v peek=%v", a.widgetMode, a.widgetHoverPeek)
@@ -397,7 +399,7 @@ func TestOverlayPeekViewInteractions(t *testing.T) {
 func TestOverlayPeekScrollsBeyondFiveRows(t *testing.T) {
 	now := time.Now()
 	groups := []monitor.ProjectGroup{
-		{ProjectName: "wait-1", Sessions: []monitor.SessionItem{{ID: "w1", Source: monitor.SourceClaude, State: monitor.Waiting, WaitReason: monitor.WaitPermission, IsToday: true, ActivityAt: now}}},
+		{ProjectName: "unread-1", Sessions: []monitor.SessionItem{{ID: "u1", Source: monitor.SourceClaude, State: monitor.Unread, IsToday: true, ActivityAt: now}}},
 		{ProjectName: "run-1", Sessions: []monitor.SessionItem{{ID: "r1", Source: monitor.SourceCodex, State: monitor.Running, IsToday: true, ActivityAt: now.Add(-1 * time.Minute)}}},
 		{ProjectName: "run-2", Sessions: []monitor.SessionItem{{ID: "r2", Source: monitor.SourceCodex, State: monitor.Running, IsToday: true, ActivityAt: now.Add(-2 * time.Minute)}}},
 		{ProjectName: "run-3", Sessions: []monitor.SessionItem{{ID: "r3", Source: monitor.SourceCodex, State: monitor.Running, IsToday: true, ActivityAt: now.Add(-3 * time.Minute)}}},
@@ -411,7 +413,7 @@ func TestOverlayPeekScrollsBeyondFiveRows(t *testing.T) {
 		t.Fatalf("peekRows = %d, want all 7 active rows preserved for scrolling", len(snap.peekRows))
 	}
 	contentH, viewportH := peekListHeight(snap.peekRows)
-	wantViewportH := peekNeedsRowHeight + 4*peekCompactRowHeight + 4*peekRowGap
+	wantViewportH := 5*peekCompactRowHeight + 4*peekRowGap
 	if viewportH != wantViewportH || contentH <= viewportH {
 		t.Fatalf("peekListHeight = (%d, %d), want contentH > viewportH == %d", contentH, viewportH, wantViewportH)
 	}
@@ -419,12 +421,32 @@ func TestOverlayPeekScrollsBeyondFiveRows(t *testing.T) {
 	tt := ui.NewTester(a.overlayView, cw+2*overlayShadowPad, ch+2*overlayShadowPad)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Frame()
-	if !tt.HasText("wait-1") || !tt.HasText("run-6") {
+	if !tt.HasText("unread-1") || !tt.HasText("run-6") {
 		t.Fatalf("scrollable peek should include both top and bottom rows in tree, got %v", tt.Texts())
 	}
 }
 
-func TestOverlayCalloutBubblesStackDismissAndLater(t *testing.T) {
+func TestOverlayBubblesTakePriorityOverHoverPeek(t *testing.T) {
+	a := demoApp()
+	a.widgetMode = true
+	a.widgetHoverPeek = true
+	a.overlayPlacedAbove = true
+	snap := a.widgetSnapshot()
+	if got := snap.activeOverlayMode(true); got != overlayBubbles {
+		t.Fatalf("activeOverlayMode(true) with visibleAlerts = %v, want overlayBubbles", got)
+	}
+
+	cw, ch := overlayCardSize(overlayBubbles, snap)
+	tt := ui.NewTester(a.overlayView, cw+2*overlayShadowPad, ch+2*overlayShadowPad)
+	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
+	tt.Frame()
+
+	if !tt.HasText("Respond") || tt.HasText("Agents") {
+		t.Fatalf("callout bubbles should remain visible instead of Hover Peek; texts=%v", tt.Texts())
+	}
+}
+
+func TestOverlayCalloutBubblesStackDismiss(t *testing.T) {
 	now := time.Now()
 	a := &app{
 		widgetMode:         true,
@@ -443,7 +465,7 @@ func TestOverlayCalloutBubblesStackDismissAndLater(t *testing.T) {
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Frame()
 
-	for _, want := range []string{"+1 more ↗", "proj-d", "proj-c", "proj-b", "Wants permission · Claude", "Asked you a question · Claude", "Respond", "Later"} {
+	for _, want := range []string{"+1 more ↗", "proj-d", "proj-c", "proj-b", "Wants permission · Claude", "Asked you a question · Claude", "Respond"} {
 		if !tt.HasText(want) {
 			t.Errorf("callout bubbles missing %q; texts=%v", want, tt.Texts())
 		}
@@ -455,16 +477,16 @@ func TestOverlayCalloutBubblesStackDismissAndLater(t *testing.T) {
 		t.Error("4th oldest bubble should be collapsed into overflow")
 	}
 
-	// Clicking Later snoozes proj-d and promotes proj-a into the 3rd slot.
-	if err := tt.Click("Later"); err != nil {
+	// Dismissing snoozes the session (first match is the top of the stack, proj-b) and promotes proj-a.
+	if err := tt.Click("Dismiss alert"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if tt.HasText("proj-d") || !tt.HasText("proj-a") || tt.HasText("+1 more ↗") {
-		t.Fatalf("Later should snooze proj-d and pull proj-a into stack; texts=%v", tt.Texts())
+	if tt.HasText("proj-b") || !tt.HasText("proj-a") || tt.HasText("+1 more ↗") {
+		t.Fatalf("Dismiss should snooze proj-b and pull proj-a into stack; texts=%v", tt.Texts())
 	}
 
-	// Clicking Dismiss alert removes the bubble without snoozing the session.
+	// Dismissing again snoozes another session; the rest keep NeedsYou.
 	if err := tt.Click("Dismiss alert"); err != nil {
 		t.Fatal(err)
 	}
@@ -620,6 +642,13 @@ func TestWidgetRevealScalingAndOpacity(t *testing.T) {
 
 func TestOverlayPeekHoverHighlightsWhenWindowUnfocused(t *testing.T) {
 	a := demoApp()
+	for i := range a.groups {
+		for j := range a.groups[i].Sessions {
+			if a.groups[i].Sessions[j].State == monitor.Waiting {
+				a.groups[i].Sessions[j].State = monitor.Unread
+			}
+		}
+	}
 	a.widgetHoverPeek = true
 	a.overlayPlacedAbove = true
 	snap := a.widgetSnapshot()

@@ -81,7 +81,7 @@ func sessionMarkedAt(s monitor.SessionItem, marks map[string]time.Time) bool {
 	return ok && at.Equal(s.ActivityAt)
 }
 
-func buildWidgetSnapshot(groups []monitor.ProjectGroup, snoozed, dismissed map[string]time.Time) widgetSnapshot {
+func buildWidgetSnapshot(groups []monitor.ProjectGroup, snoozed map[string]time.Time) widgetSnapshot {
 	today := monitor.TodayGroups(groups)
 	snap := widgetSnapshot{mood: moodCaughtUp}
 
@@ -108,13 +108,11 @@ func buildWidgetSnapshot(groups []monitor.ProjectGroup, snoozed, dismissed map[s
 					row.prop.glyph = waitGlyph(s.WaitReason)
 					waitSession = s
 				}
-				if !sessionMarkedAt(s, dismissed) {
-					snap.alerts = append(snap.alerts, widgetAlert{
-						project: g.ProjectName,
-						session: s,
-						glyph:   waitGlyph(s.WaitReason),
-					})
-				}
+				snap.alerts = append(snap.alerts, widgetAlert{
+					project: g.ProjectName,
+					session: s,
+					glyph:   waitGlyph(s.WaitReason),
+				})
 			case monitor.Running:
 				row.running++
 				if row.mood != moodNeedsYou {
@@ -240,11 +238,11 @@ func peekListHeight(rows []widgetPeekRow) (contentH, viewportH int) {
 }
 
 func (s widgetSnapshot) activeOverlayMode(hoverPeek bool) overlayMode {
-	if hoverPeek {
-		return overlayPeek
-	}
 	if len(s.visibleAlerts) > 0 {
 		return overlayBubbles
+	}
+	if hoverPeek {
+		return overlayPeek
 	}
 	return overlayNone
 }

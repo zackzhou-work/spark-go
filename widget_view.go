@@ -19,15 +19,7 @@ func (a *app) currentPalette(c *ui.Context) palette {
 }
 
 func (a *app) widgetSnapshot() widgetSnapshot {
-	return buildWidgetSnapshot(a.groups, a.snoozed, a.bubbleDismissed)
-}
-
-func (a *app) dismissBubble(s monitor.SessionItem) {
-	if a.bubbleDismissed == nil {
-		a.bubbleDismissed = map[string]time.Time{}
-	}
-	a.bubbleDismissed[sessionKey(s)] = s.ActivityAt
-	a.syncOverlay()
+	return buildWidgetSnapshot(a.groups, a.snoozed)
 }
 
 func (a *app) invalidateWidget() {
@@ -182,6 +174,24 @@ func widgetMoodLabel(m mood) string {
 	}
 }
 
+const (
+	bubbleHeaderHeight    = 34
+	bubbleActionHeight    = 32
+	bubblePadding         = 12
+	bubbleSectionGap      = 10
+	bubbleBorder          = 2
+	secondaryBubbleHeight = 56
+)
+
+// primaryBubbleHeight grows by an action row only when the session can be jumped to.
+func primaryBubbleHeight(alert widgetAlert) int {
+	h := 2*bubblePadding + bubbleHeaderHeight + bubbleBorder
+	if alert.session.Jumpable() {
+		h += bubbleSectionGap + bubbleActionHeight
+	}
+	return h
+}
+
 func overlayCardSize(mode overlayMode, snap widgetSnapshot) (w, h int) {
 	switch mode {
 	case overlayPeek:
@@ -197,9 +207,9 @@ func overlayCardSize(mode overlayMode, snap widgetSnapshot) (w, h int) {
 		if n == 0 {
 			return w, 0
 		}
-		h = 102 // primary bubble
+		h = primaryBubbleHeight(snap.visibleAlerts[0])
 		if n > 1 {
-			h += (n - 1) * (56 + 8)
+			h += (n - 1) * (secondaryBubbleHeight + 8)
 		}
 		if snap.overflowAlerts > 0 {
 			h += 26 + 8
@@ -354,6 +364,9 @@ func (a *app) syncOverlay() {
 	}
 	snap := a.widgetSnapshot()
 	mode := snap.activeOverlayMode(a.widgetHoverPeek)
+	if mode == overlayBubbles {
+		a.widgetHoverPeek = false
+	}
 	if a.widgetDragging && a.dragMoved {
 		a.overlayAnim = overlayReveal{}
 		if a.overlayWin.IsVisible() {
@@ -647,27 +660,20 @@ func (a *app) primaryBubbleView(c *ui.Context, p palette, alert widgetAlert, wid
 				})
 				a.bubbleDismissButton(c, p, s, 24)
 			})
-			ui.Row(c).Height(32).FillWidth().Gap(7).AlignItems(ui.Center).Children(func() {
-				if s.Jumpable() {
-					label, isPrimary := "Respond", true
-					if s.WaitReason == monitor.WaitQuestion {
-						label, isPrimary = "Answer", false
-					}
-					pillButton(c, p, label, isPrimary, 32, 12).Grow(1).OnClick(func() {
-						jumpToSession(c, s)
-					})
-				} else {
-					ui.Text(c, "In an unreachable terminal").SingleLine().Grow(1).MinWidth(0).FontSize(11).TextColor(p.sec)
+			if s.Jumpable() {
+				label, isPrimary := "Respond", true
+				if s.WaitReason == monitor.WaitQuestion {
+					label, isPrimary = "Answer", false
 				}
-				pillButton(c, p, "Later", false, 32, 12).Shrink(0).OnClick(func() {
-					a.snoozeSession(s)
+				pillButton(c, p, label, isPrimary, bubbleActionHeight, 12).FillWidth().OnClick(func() {
+					jumpToSession(c, s)
 				})
-			})
+			}
 		})
 
 		tailTop := float32(-7)
 		if a.overlayPlacedAbove {
-			tailTop = 101 // primary bubble height (102) minus 1px border overlap
+			tailTop = float32(primaryBubbleHeight(alert) - 1) // minus 1px border overlap
 		}
 		tailLeft := float32(width) - a.overlayTailRight - bubbleTailSize
 		ui.Box(c).Absolute().Left(tailLeft).Top(tailTop).Size(bubbleTailSize, 8).PassThrough().
@@ -706,7 +712,7 @@ func paintCalloutTail(pt *ui.Painter, r ui.Rect, p palette, down bool) {
 
 func (a *app) secondaryBubbleView(c *ui.Context, p palette, alert widgetAlert, width int, shadowCol ui.Color) {
 	s := alert.session
-	ui.Row(c).Width(float32(width)).Height(56).Radius(15).Border(1, p.edge).Background(p.bg).
+	ui.Row(c).Width(float32(width)).Height(secondaryBubbleHeight).Radius(15).Border(1, p.edge).Background(p.bg).
 		Shadow(0, 4, 12, 0, shadowCol).Padding(0, 12).Gap(10).AlignItems(ui.Center).Children(func() {
 		a.avatar(c, alert.project, moodNeedsYou, dressed(prop{glyph: alert.glyph}, p, p.bg), 26)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
@@ -721,10 +727,6 @@ func (a *app) secondaryBubbleView(c *ui.Context, p palette, alert widgetAlert, w
 			pillButton(c, p, label, primary, 26, 11).Shrink(0).OnClick(func() {
 				jumpToSession(c, s)
 			})
-		} else {
-			pillButton(c, p, "Later", false, 26, 11).Shrink(0).OnClick(func() {
-				a.snoozeSession(s)
-			})
 		}
 		a.bubbleDismissButton(c, p, s, 22)
 	})
@@ -733,7 +735,7 @@ func (a *app) secondaryBubbleView(c *ui.Context, p palette, alert widgetAlert, w
 func (a *app) bubbleDismissButton(c *ui.Context, p palette, s monitor.SessionItem, size float32) {
 	btn := ui.ButtonBase(c).Size(size, size).Radius(size / 2).Center().Cursor(ui.CursorPointer).Label("Dismiss alert")
 	btn.Background(animatedStateColor(btn, "dismiss", ui.Transparent, p.fill, p.fillPress, true))
-	btn.OnClick(func() { a.dismissBubble(s) })
+	btn.OnClick(func() { a.snoozeSession(s) })
 	btn.Children(func() {
 		ui.Icon(c, closeIcon).Size(10, 10).TextColor(p.sec)
 	})
@@ -1045,9 +1047,10 @@ func (a *app) startHoverWatcher() {
 						return
 					default:
 					}
-					if !a.widgetMode || a.widgetDragging {
+					if !a.widgetMode || a.widgetDragging || len(a.widgetSnapshot().visibleAlerts) > 0 {
 						hovering = false
 						peekOpen = false
+						a.widgetHoverPeek = false
 						insideSince = time.Time{}
 						outsideSince = time.Time{}
 						return

@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Hover Peek Card</title>
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+    @keyframes spSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes spGlance { 0%, 100% { transform: translateX(0px); } 35%, 55% { transform: translateX(-4.5px); } 80% { transform: translateX(0.5px); } }
+    .sp-spinner { animation: spSpin 0.9s linear infinite; }
+    .sp-glance { animation: spGlance 2.8s ease-in-out infinite; }
+    .sp-scroll::-webkit-scrollbar { width: 4px; }
+    .sp-scroll::-webkit-scrollbar-track { background: transparent; }
+    .sp-scroll::-webkit-scrollbar-thumb { background: rgba(128,128,128,0.28); border-radius: 999px; }
+  </style>
+</helmet>
+<div style="width: 540px; height: 620px; box-sizing: border-box; padding: 28px; display: flex; flex-direction: column; gap: 18px; background: {{canvasBg}}; color: {{strong}};">
+  <!-- Header -->
+  <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;">
+    <div style="display: flex; flex-direction: column; gap: 4px;">
+      <span style="font-size: 11px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: {{sec}};">02 · HOVER PEEK CARD</span>
+      <h1 style="margin: 0; font-size: 21px; font-weight: 650; letter-spacing: -0.02em; color: {{strong}};">Compact Scrollable Quick List</h1>
+    </div>
+    <div style="display: flex; align-items: center; gap: 6px;">
+      <button type="button" onClick="{{ toggleOverflow }}" style="font-size: 12px; font-weight: 550; padding: 5px 11px; border-radius: 999px; border: 1px solid {{edge}}; background: {{primary}}; color: {{onPrimary}}; cursor: pointer;">{{listBtnLabel}}</button>
+      <button type="button" onClick="{{ toggleTheme }}" style="font-size: 12px; font-weight: 550; padding: 5px 11px; border-radius: 999px; border: 1px solid {{edge}}; background: {{surface}}; color: {{ink}}; cursor: pointer;">{{themeLabel}}</button>
+    </div>
+  </div>
+
+  <!-- Desktop Stage -->
+  <div style="flex: 1; border-radius: 20px; padding: 22px; background: {{desktopBg}}; border: 1px solid {{line}}; display: flex; flex-direction: column; justify-content: space-between;">
+    <!-- Simulated editor chrome behind -->
+    <div style="display: flex; align-items: center; justify-content: space-between;">
+      <div style="display: flex; align-items: center; gap: 6px;">
+        <span style="width: 9px; height: 9px; border-radius: 999px; background: {{dotBg}}; display: inline-block;"></span>
+        <span style="width: 9px; height: 9px; border-radius: 999px; background: {{dotBg}}; display: inline-block;"></span>
+        <span style="width: 9px; height: 9px; border-radius: 999px; background: {{dotBg}}; display: inline-block;"></span>
+        <span style="font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: {{sec}}; margin-left: 6px;">main.go — Editor</span>
+      </div>
+      <span style="font-size: 11px; font-weight: 550; color: {{sec}};">268px · No footer · Scrolls &gt;5</span>
+    </div>
+
+    <!-- Bottom-right Hover Peek + Master Bot -->
+    <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 12px;">
+      <!-- Streamlined Peek Card (268px, Home icon top-right, no divider, no footer) -->
+      <div style="width: 268px; border-radius: 18px; padding: 8px; box-sizing: border-box; background: {{surface}}; border: 1px solid {{edge}}; box-shadow: {{shadow}}; display: flex; flex-direction: column; gap: 2px;">
+        <!-- Minimal Header: quiet title left, Home icon top-right, no divider -->
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 4px 8px;">
+          <span style="font-size: 12px; font-weight: 600; color: {{sec}}; letter-spacing: 0.01em;">Agents</span>
+          <button type="button" aria-label="Open main window" title="Open main window" style="width: 24px; height: 24px; border-radius: 999px; border: none; background: transparent; color: {{sec}}; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2.5 7.5 L8 2.8 L13.5 7.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M4.2 6.4 V13 A0.8 0.8 0 0 0 5 13.8 H11 A0.8 0.8 0 0 0 11.8 13 V6.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Scrollable List Container (caps around 5 visible rows) -->
+        <div class="sp-scroll" style="display: flex; flex-direction: column; gap: 2px; max-height: 210px; overflow-y: auto;">
+          <!-- Row 1: Needs you (2-line with reason · source) -->
+          <button type="button" style="width: 100%; height: 46px; box-sizing: border-box; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 9px; padding: 0 8px; border-radius: 12px; border: none; background: {{tileHot}}; flex-shrink: 0; cursor: pointer;">
+            <div style="display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1;">
+              <svg width="26" height="26" viewBox="0 0 64 64" role="img" aria-label="spark-go" style="overflow: visible; flex-shrink: 0;">
+                <path d="M32 6 C46 6 58 18 58 34 C58 49 46 60 32 60 C18 60 6 49 6 34 C6 22 14 14 23 10 C27 8 29 6 32 6 Z" fill="#FE6A10" transform="rotate(-10 32 32)" />
+                <path d="M18 24 Q23 20 28 24" stroke="#1E1D1B" stroke-width="2.8" stroke-linecap="round" fill="none" />
+                <path d="M36 24 Q41 20 46 24" stroke="#1E1D1B" stroke-width="2.8" stroke-linecap="round" fill="none" />
+                <circle cx="23" cy="32" r="5" fill="#FFFFFF" />
+                <circle cx="41" cy="32" r="5" fill="#FFFFFF" />
+                <circle cx="23" cy="32" r="2.6" fill="#1E1D1B" />
+                <circle cx="41" cy="32" r="2.6" fill="#1E1D1B" />
+              </svg>
+              <div style="display: flex; flex-direction: column; gap: 1px; min-width: 0;">
+                <span style="font-size: 13px; font-weight: 600; color: {{strong}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">spark-go</span>
+                <span style="font-size: 11px; color: {{sec}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Wants permission · Claude</span>
+              </div>
+            </div>
+            <span style="font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 999px; background: {{primary}}; color: {{onPrimary}}; white-space: nowrap; flex-shrink: 0;">Respond</span>
+          </button>
+
+          <!-- Extra Needs-You row in scroll mode -->
+          <sc-if value="{{ showOverflow }}" hint-placeholder-val="{{ false }}">
+            <button type="button" style="width: 100%; height: 46px; box-sizing: border-box; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 9px; padding: 0 8px; border-radius: 12px; border: none; background: {{tileHot}}; flex-shrink: 0; cursor: pointer;">
+              <div style="display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1;">
+                <svg width="26" height="26" viewBox="0 0 64 64" role="img" aria-label="auth-svc" style="overflow: visible; flex-shrink: 0;">
+                  <circle cx="32" cy="32" r="25" fill="#FB2C3F" />
+                  <path d="M18 24 Q23 20 28 24" stroke="#1E1D1B" stroke-width="2.8" stroke-linecap="round" fill="none" />
+                  <path d="M36 24 Q41 20 46 24" stroke="#1E1D1B" stroke-width="2.8" stroke-linecap="round" fill="none" />
+                  <circle cx="23" cy="32" r="5" fill="#FFFFFF" />
+                  <circle cx="41" cy="32" r="5" fill="#FFFFFF" />
+                  <circle cx="23" cy="32" r="2.6" fill="#1E1D1B" />
+                  <circle cx="41" cy="32" r="2.6" fill="#1E1D1B" />
+                </svg>
+                <div style="display: flex; flex-direction: column; gap: 1px; min-width: 0;">
+                  <span style="font-size: 13px; font-weight: 600; color: {{strong}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">auth-svc</span>
+                  <span style="font-size: 11px; color: {{sec}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Asked you a question · Antigravity</span>
+                </div>
+              </div>
+              <span style="font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 999px; background: {{chipBg}}; color: {{strong}}; white-space: nowrap; flex-shrink: 0;">Answer</span>
+            </button>
+          </sc-if>
+
+          <!-- Row 2: Running (single-line, 38px) -->
+          <button type="button" style="width: 100%; height: 38px; box-sizing: border-box; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 9px; padding: 0 8px; border-radius: 11px; border: none; background: transparent; flex-shrink: 0; cursor: pointer;">
+            <div style="display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1;">
+              <svg width="24" height="24" viewBox="0 0 64 64" role="img" aria-label="floating_widget_mode" style="overflow: visible; flex-shrink: 0;">
+                <path d="M32 6 L39 22 L57 24 L43 36 L47 54 L32 45 L17 54 L21 36 L7 24 L25 22 Z" stroke-linejoin="round" fill="#1A1A19" />
+                <circle cx="25" cy="31" r="4.5" fill="#FFFFFF" />
+                <circle cx="39" cy="31" r="4.5" fill="#FFFFFF" />
+                <circle cx="26.5" cy="31" r="2.2" fill="#1E1D1B" />
+                <circle cx="40.5" cy="31" r="2.2" fill="#1E1D1B" />
+              </svg>
+              <span style="font-size: 13px; font-weight: 550; color: {{strong}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">floating_widget_mode</span>
+            </div>
+            <svg class="sp-spinner" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" style="flex-shrink: 0;">
+              <circle cx="8" cy="8" r="5.5" fill="none" stroke="{{sec}}" stroke-opacity="0.32" stroke-width="2" />
+              <path d="M8 2.5 A5.5 5.5 0 0 1 13.5 8" fill="none" stroke="{{strong}}" stroke-width="2" stroke-linecap="round" />
+            </svg>
+          </button>
+
+          <!-- Row 3: Running (single-line, 38px) -->
+          <button type="button" style="width: 100%; height: 38px; box-sizing: border-box; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 9px; padding: 0 8px; border-radius: 11px; border: none; background: transparent; flex-shrink: 0; cursor: pointer;">
+            <div style="display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1;">
+              <svg width="24" height="24" viewBox="0 0 64 64" role="img" aria-label="web-app" style="overflow: visible; flex-shrink: 0;">
+                <path d="M18 52 C10 52 5 46 5 39 C5 33 9 28 15 27 C16 17 24 10 34 10 C43 10 50 16 52 24 C57 25 60 30 60 36 C60 45 53 52 44 52 Z" fill="#429CFB" />
+                <circle cx="23" cy="31" r="5" fill="#FFFFFF" />
+                <circle cx="41" cy="31" r="5" fill="#FFFFFF" />
+                <circle cx="25.5" cy="31" r="2.6" fill="#1E1D1B" />
+                <circle cx="43.5" cy="31" r="2.6" fill="#1E1D1B" />
+              </svg>
+              <span style="font-size: 13px; font-weight: 550; color: {{strong}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">web-app</span>
+            </div>
+            <svg class="sp-spinner" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" style="flex-shrink: 0;">
+              <circle cx="8" cy="8" r="5.5" fill="none" stroke="{{sec}}" stroke-opacity="0.32" stroke-width="2" />
+              <path d="M8 2.5 A5.5 5.5 0 0 1 13.5 8" fill="none" stroke="{{strong}}" stroke-width="2" stroke-linecap="round" />
+            </svg>
+          </button>
+
+          <!-- Row 4: Unread (single-line, 38px) -->
+          <button type="button" style="width: 100%; height: 38px; box-sizing: border-box; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 9px; padding: 0 8px; border-radius: 11px; border: none; background: transparent; flex-shrink: 0; cursor: pointer;">
+            <div style="display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1;">
+              <svg width="24" height="24" viewBox="0 0 64 64" role="img" aria-label="design-kit" style="overflow: visible; flex-shrink: 0;">
+                <path d="M32 8 C40 8 56 34 57 46 C58 55 48 58 32 58 C16 58 6 55 7 46 C8 34 24 8 32 8 Z" fill="#905AFA" />
+                <circle cx="23" cy="35" r="5" fill="#FFFFFF" />
+                <circle cx="41" cy="35" r="5" fill="#FFFFFF" />
+                <circle cx="23" cy="35" r="2.6" fill="#1E1D1B" />
+                <circle cx="41" cy="35" r="2.6" fill="#1E1D1B" />
+              </svg>
+              <span style="font-size: 13px; font-weight: 550; color: {{strong}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">design-kit</span>
+            </div>
+            <span style="font-size: 10.5px; font-weight: 600; padding: 3px 7px; border-radius: 999px; background: {{primary}}; color: {{onPrimary}}; flex-shrink: 0;">New</span>
+          </button>
+
+          <!-- Extra rows in scroll mode -->
+          <sc-if value="{{ showOverflow }}" hint-placeholder-val="{{ false }}">
+            <button type="button" style="width: 100%; height: 38px; box-sizing: border-box; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 9px; padding: 0 8px; border-radius: 11px; border: none; background: transparent; flex-shrink: 0; cursor: pointer;">
+              <div style="display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1;">
+                <svg width="24" height="24" viewBox="0 0 64 64" role="img" aria-label="infra-cli" style="overflow: visible; flex-shrink: 0;">
+                  <rect x="6" y="10" width="52" height="44" rx="14" fill="#13C16F" />
+                  <circle cx="23" cy="31" r="5" fill="#FFFFFF" />
+                  <circle cx="41" cy="31" r="5" fill="#FFFFFF" />
+                  <circle cx="25.5" cy="31" r="2.6" fill="#1E1D1B" />
+                  <circle cx="43.5" cy="31" r="2.6" fill="#1E1D1B" />
+                </svg>
+                <span style="font-size: 13px; font-weight: 550; color: {{strong}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">infra-cli</span>
+              </div>
+              <svg class="sp-spinner" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" style="flex-shrink: 0;">
+                <circle cx="8" cy="8" r="5.5" fill="none" stroke="{{sec}}" stroke-opacity="0.32" stroke-width="2" />
+                <path d="M8 2.5 A5.5 5.5 0 0 1 13.5 8" fill="none" stroke="{{strong}}" stroke-width="2" stroke-linecap="round" />
+              </svg>
+            </button>
+            <button type="button" style="width: 100%; height: 38px; box-sizing: border-box; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 9px; padding: 0 8px; border-radius: 11px; border: none; background: transparent; flex-shrink: 0; cursor: pointer;">
+              <div style="display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1;">
+                <svg width="24" height="24" viewBox="0 0 64 64" role="img" aria-label="docs-site" style="overflow: visible; flex-shrink: 0;">
+                  <rect x="5" y="16" width="54" height="32" rx="16" fill="#15B8A3" />
+                  <circle cx="23" cy="32" r="4.5" fill="#FFFFFF" />
+                  <circle cx="41" cy="32" r="4.5" fill="#FFFFFF" />
+                  <circle cx="23" cy="32" r="2.3" fill="#1E1D1B" />
+                  <circle cx="41" cy="32" r="2.3" fill="#1E1D1B" />
+                </svg>
+                <span style="font-size: 13px; font-weight: 550; color: {{strong}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">docs-site</span>
+              </div>
+              <span style="font-size: 10.5px; font-weight: 600; padding: 3px 7px; border-radius: 999px; background: {{primary}}; color: {{onPrimary}}; flex-shrink: 0;">New</span>
+            </button>
+          </sc-if>
+        </div>
+      </div>
+
+      <!-- Borderless Master Bot Anchor -->
+      <svg width="52" height="52" viewBox="0 0 64 64" role="img" aria-label="Spark master bot" style="overflow: visible; filter: drop-shadow(0 5px 10px {{botShadow}});">
+        <rect x="6" y="10" width="52" height="44" rx="16" fill="#FFBF01" stroke="{{botStroke}}" stroke-width="4.5" />
+        <circle cx="23" cy="32" r="6" fill="#FFFFFF" />
+        <circle cx="41" cy="32" r="6" fill="#FFFFFF" />
+        <g class="sp-glance">
+          <circle cx="26" cy="32" r="3" fill="#1A1918" />
+          <circle cx="44" cy="32" r="3" fill="#1A1918" />
+        </g>
+        <path d="M27 43 Q32 45 37 43" stroke="#1A1918" stroke-width="2.8" stroke-linecap="round" fill="none" />
+      </svg>
+    </div>
+  </div>
+
+  <!-- Spec Footer -->
+  <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: {{sec}};">
+    <span>Needs you: 46px · Running / Unread: 38px</span>
+    <span>Click row jumps · Stays in widget mode</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"overflow":{"editor":"boolean","default":false},"$preview":{"width":540,"height":620}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mode: null, overflow: null };
+  }
+  renderVals() {
+    const mode = this.state.mode ?? this.props.theme ?? 'light';
+    const dark = mode === 'dark';
+    const showOverflow = this.state.overflow ?? this.props.overflow ?? false;
+    return {
+      showOverflow,
+      listBtnLabel: showOverflow ? 'Scrollable (7)' : 'Default (4)',
+      themeLabel: dark ? 'Light' : 'Dark',
+      canvasBg: dark ? '#131211' : '#F4F3F1',
+      desktopBg: dark ? '#16171C' : '#E3E7EF',
+      surface: dark ? '#1A1918' : '#FFFFFF',
+      tileHot: dark ? '#2B2A27' : '#F4F4F4',
+      strong: dark ? '#F7F6F2' : '#0D0D0D',
+      ink: dark ? '#E6E4DF' : '#34322D',
+      sec: dark ? '#A8A6A0' : '#5C5B58',
+      primary: dark ? '#F2F1ED' : '#1A1A19',
+      onPrimary: dark ? '#1A1918' : '#FFFFFF',
+      chipBg: dark ? 'rgba(255,255,255,0.09)' : 'rgba(55,53,47,0.08)',
+      dotBg: dark ? 'rgba(255,255,255,0.20)' : 'rgba(0,0,0,0.16)',
+      edge: dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.12)',
+      line: dark ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.08)',
+      shadow: dark ? '0 12px 30px rgba(0,0,0,0.55)' : '0 12px 28px rgba(0,0,0,0.13)',
+      botStroke: dark ? '#F7F6F2' : '#FFFFFF',
+      botShadow: dark ? 'rgba(0,0,0,0.62)' : 'rgba(0,0,0,0.22)',
+      toggleOverflow: () => this.setState({ overflow: !showOverflow }),
+      toggleTheme: () => this.setState({ mode: dark ? 'light' : 'dark' }),
+    };
+  }
+}
+</script>
+</body>
+</html>

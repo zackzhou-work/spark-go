@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Needs-You Callout Bubbles</title>
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+    @keyframes spBob { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-2.5px); } }
+    .sp-bob { animation: spBob 1.5s ease-in-out infinite; }
+  </style>
+</helmet>
+<div style="width: 540px; height: 620px; box-sizing: border-box; padding: 28px; display: flex; flex-direction: column; gap: 18px; background: {{canvasBg}}; color: {{strong}};">
+  <!-- Header -->
+  <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;">
+    <div style="display: flex; flex-direction: column; gap: 4px;">
+      <span style="font-size: 11px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: {{sec}};">03 · CALLOUT BUBBLES</span>
+      <h1 style="margin: 0; font-size: 21px; font-weight: 650; letter-spacing: -0.02em; color: {{strong}};">Stacked Needs-You Alerts</h1>
+    </div>
+    <div style="display: flex; align-items: center; gap: 6px;">
+      <button type="button" onClick="{{ cycleCount }}" style="font-size: 12px; font-weight: 550; padding: 5px 11px; border-radius: 999px; border: 1px solid {{edge}}; background: {{primary}}; color: {{onPrimary}}; cursor: pointer;">{{countLabel}}</button>
+      <button type="button" onClick="{{ toggleTheme }}" style="font-size: 12px; font-weight: 550; padding: 5px 11px; border-radius: 999px; border: 1px solid {{edge}}; background: {{surface}}; color: {{ink}}; cursor: pointer;">{{themeLabel}}</button>
+    </div>
+  </div>
+
+  <!-- Desktop Stage -->
+  <div style="flex: 1; border-radius: 20px; padding: 20px 22px; background: {{desktopBg}}; border: 1px solid {{line}}; display: flex; flex-direction: column; justify-content: space-between;">
+    <div style="display: flex; align-items: center; justify-content: space-between;">
+      <span style="font-size: 11px; font-weight: 600; color: {{sec}};">Needs you only · Persistent until handled</span>
+      <span style="font-size: 11px; color: {{sec}};">Max 3 stacked</span>
+    </div>
+
+    <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 9px;">
+      <!-- Overflow pill when > 3 -->
+      <sc-if value="{{ showOverflow }}" hint-placeholder-val="{{ true }}">
+        <button type="button" style="font-size: 11px; font-weight: 600; padding: 5px 12px; border-radius: 999px; background: {{surface}}; border: 1px solid {{edge}}; color: {{ink}}; box-shadow: {{shadowSm}}; display: inline-flex; align-items: center; gap: 3px; cursor: pointer;">
+          <span>+1 more</span>
+          <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 8.5 L8.5 3.5 M4.5 3.5 H8.5 V7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
+      </sc-if>
+
+      <!-- Bubble 3 -->
+      <sc-if value="{{ showThird }}" hint-placeholder-val="{{ true }}">
+        <div style="width: 308px; border-radius: 16px; padding: 11px 12px; box-sizing: border-box; background: {{surface}}; border: 1px solid {{edge}}; box-shadow: {{shadow}}; display: flex; align-items: center; gap: 10px;">
+          <svg width="26" height="26" viewBox="0 0 64 64" role="img" aria-label="api-core" style="overflow: visible; flex-shrink: 0;">
+            <rect x="6" y="10" width="52" height="44" rx="14" fill="#13C16F" />
+            <circle cx="23" cy="31" r="5" fill="#FFFFFF" />
+            <circle cx="41" cy="31" r="5" fill="#FFFFFF" />
+            <circle cx="23" cy="31" r="2.6" fill="#1E1D1B" />
+            <circle cx="41" cy="31" r="2.6" fill="#1E1D1B" />
+          </svg>
+          <div style="display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0;">
+            <span style="font-size: 13px; font-weight: 600; color: {{strong}};">api-core</span>
+            <span style="font-size: 11px; color: {{sec}};">Wants permission · pi</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 5px;">
+            <button type="button" style="font-size: 11px; font-weight: 600; padding: 5px 10px; border-radius: 8px; border: none; background: {{primary}}; color: {{onPrimary}}; cursor: pointer;">Respond</button>
+            <button type="button" aria-label="Dismiss" style="width: 22px; height: 22px; border-radius: 999px; border: none; background: transparent; color: {{sec}}; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+              <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5 L9.5 9.5 M9.5 2.5 L2.5 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+            </button>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- Bubble 2 -->
+      <sc-if value="{{ showSecond }}" hint-placeholder-val="{{ true }}">
+        <div style="width: 308px; border-radius: 16px; padding: 11px 12px; box-sizing: border-box; background: {{surface}}; border: 1px solid {{edge}}; box-shadow: {{shadow}}; display: flex; align-items: center; gap: 10px;">
+          <svg width="26" height="26" viewBox="0 0 64 64" role="img" aria-label="web-app" style="overflow: visible; flex-shrink: 0;">
+            <path d="M18 52 C10 52 5 46 5 39 C5 33 9 28 15 27 C16 17 24 10 34 10 C43 10 50 16 52 24 C57 25 60 30 60 36 C60 45 53 52 44 52 Z" fill="#429CFB" />
+            <circle cx="23" cy="31" r="5" fill="#FFFFFF" />
+            <circle cx="41" cy="31" r="5" fill="#FFFFFF" />
+            <circle cx="23" cy="31" r="2.6" fill="#1E1D1B" />
+            <circle cx="41" cy="31" r="2.6" fill="#1E1D1B" />
+          </svg>
+          <div style="display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0;">
+            <span style="font-size: 13px; font-weight: 600; color: {{strong}};">web-app</span>
+            <span style="font-size: 11px; color: {{sec}};">Asked you a question · Codex</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 5px;">
+            <button type="button" style="font-size: 11px; font-weight: 600; padding: 5px 10px; border-radius: 8px; border: none; background: {{chipBg}}; color: {{strong}}; cursor: pointer;">Answer</button>
+            <button type="button" aria-label="Dismiss" style="width: 22px; height: 22px; border-radius: 999px; border: none; background: transparent; color: {{sec}}; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+              <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5 L9.5 9.5 M9.5 2.5 L2.5 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+            </button>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- Bubble 1 (Newest, full action row + callout tail) -->
+      <div style="position: relative; width: 308px; border-radius: 17px; padding: 13px; box-sizing: border-box; background: {{surface}}; border: 1px solid {{edge}}; box-shadow: {{shadow}}; display: flex; flex-direction: column; gap: 11px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <svg width="30" height="30" viewBox="0 0 64 64" role="img" aria-label="spark-go" style="overflow: visible; flex-shrink: 0;">
+            <path d="M32 6 C46 6 58 18 58 34 C58 49 46 60 32 60 C18 60 6 49 6 34 C6 22 14 14 23 10 C27 8 29 6 32 6 Z" fill="#FE6A10" transform="rotate(-10 32 32)" />
+            <path d="M18 24 Q23 20 28 24" stroke="#1E1D1B" stroke-width="2.8" stroke-linecap="round" fill="none" />
+            <path d="M36 24 Q41 20 46 24" stroke="#1E1D1B" stroke-width="2.8" stroke-linecap="round" fill="none" />
+            <circle cx="23" cy="32" r="5" fill="#FFFFFF" />
+            <circle cx="41" cy="32" r="5" fill="#FFFFFF" />
+            <circle cx="23" cy="32" r="2.6" fill="#1E1D1B" />
+            <circle cx="41" cy="32" r="2.6" fill="#1E1D1B" />
+          </svg>
+          <div style="display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0;">
+            <span style="font-size: 13px; font-weight: 650; color: {{strong}};">spark-go</span>
+            <span style="font-size: 11px; color: {{sec}};">Wants permission · Claude</span>
+          </div>
+          <button type="button" aria-label="Dismiss" style="width: 24px; height: 24px; border-radius: 999px; border: none; background: transparent; color: {{sec}}; display: flex; align-items: center; justify-content: center; cursor: pointer;">
+            <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5 L9.5 9.5 M9.5 2.5 L2.5 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+          </button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 7px;">
+          <button type="button" style="flex: 1; font-size: 12px; font-weight: 600; padding: 8px 12px; border-radius: 10px; border: none; background: {{primary}}; color: {{onPrimary}}; cursor: pointer;">Respond</button>
+          <button type="button" style="font-size: 12px; font-weight: 550; padding: 8px 14px; border-radius: 10px; border: none; background: {{chipBg}}; color: {{ink}}; cursor: pointer;">Later</button>
+        </div>
+        <!-- Pointer Tail -->
+        <div style="position: absolute; bottom: -6px; right: 20px; width: 11px; height: 11px; transform: rotate(45deg); background: {{surface}}; border-right: 1px solid {{edge}}; border-bottom: 1px solid {{edge}};"></div>
+      </div>
+
+      <!-- Borderless Master Bot Anchor -->
+      <div style="padding-top: 3px;">
+        <svg width="52" height="52" viewBox="0 0 64 64" role="img" aria-label="Spark master bot alert" style="overflow: visible; filter: drop-shadow(0 5px 10px {{botShadow}});">
+          <rect x="6" y="10" width="52" height="44" rx="16" fill="#FFBF01" stroke="{{botStroke}}" stroke-width="4.5" />
+          <path d="M18 23 L27 21" stroke="#1A1918" stroke-width="3.2" stroke-linecap="round" />
+          <path d="M46 23 L37 21" stroke="#1A1918" stroke-width="3.2" stroke-linecap="round" />
+          <circle cx="23" cy="33" r="6" fill="#FFFFFF" />
+          <circle cx="41" cy="33" r="6" fill="#FFFFFF" />
+          <circle cx="23.5" cy="32" r="3" fill="#1A1918" />
+          <circle cx="41.5" cy="32" r="3" fill="#1A1918" />
+          <g class="sp-bob">
+            <path d="M43 4 C43 1 46 -1 51 -1 C58 -1 63 3 63 9 C63 15 58 19 51 19 L43 19 Z" fill="#FFFFFF" stroke="{{bubbleStroke}}" stroke-width="2" />
+            <text x="53" y="13.5" text-anchor="middle" font-size="13" font-weight="800" fill="#1A1918">!</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: {{sec}};">
+    <span>Later syncs with main window snooze</span>
+    <span>Auto-flips near screen edges</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"stackCount":{"editor":"enum","options":["1","2","4"],"default":"4"},"$preview":{"width":540,"height":620}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mode: null, count: null };
+  }
+  renderVals() {
+    const mode = this.state.mode ?? this.props.theme ?? 'light';
+    const dark = mode === 'dark';
+    const count = this.state.count ?? this.props.stackCount ?? '4';
+    const nextMap = { '1': '2', '2': '4', '4': '1' };
+    return {
+      showSecond: count === '2' || count === '4',
+      showThird: count === '4',
+      showOverflow: count === '4',
+      countLabel: count === '4' ? '4 waiting (3 + overflow)' : count + ' waiting',
+      themeLabel: dark ? 'Light' : 'Dark',
+      canvasBg: dark ? '#131211' : '#F4F3F1',
+      desktopBg: dark ? '#16171C' : '#E3E7EF',
+      surface: dark ? '#1A1918' : '#FFFFFF',
+      strong: dark ? '#F7F6F2' : '#0D0D0D',
+      ink: dark ? '#E6E4DF' : '#34322D',
+      sec: dark ? '#A8A6A0' : '#5C5B58',
+      primary: dark ? '#F2F1ED' : '#1A1A19',
+      onPrimary: dark ? '#1A1918' : '#FFFFFF',
+      chipBg: dark ? 'rgba(255,255,255,0.09)' : 'rgba(55,53,47,0.08)',
+      edge: dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.12)',
+      line: dark ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.08)',
+      shadow: dark ? '0 10px 26px rgba(0,0,0,0.52)' : '0 10px 24px rgba(0,0,0,0.12)',
+      shadowSm: dark ? '0 6px 16px rgba(0,0,0,0.45)' : '0 6px 14px rgba(0,0,0,0.09)',
+      botStroke: dark ? '#F7F6F2' : '#FFFFFF',
+      bubbleStroke: dark ? 'rgba(0,0,0,0.24)' : 'rgba(0,0,0,0.14)',
+      botShadow: dark ? 'rgba(0,0,0,0.62)' : 'rgba(0,0,0,0.22)',
+      cycleCount: () => this.setState({ count: nextMap[count] || '1' }),
+      toggleTheme: () => this.setState({ mode: dark ? 'light' : 'dark' }),
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Master Bot · States &amp; Context Menu</title>
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+    @keyframes spBob { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-2.5px); } }
+    @keyframes spSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes spGlance { 0%, 100% { transform: translateX(0px); } 35%, 55% { transform: translateX(-4.5px); } 80% { transform: translateX(0.5px); } }
+    @keyframes spBreathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+    .sp-bob { animation: spBob 1.5s ease-in-out infinite; }
+    .sp-spin { transform-origin: 54px 52px; animation: spSpin 0.9s linear infinite; }
+    .sp-glance { animation: spGlance 2.8s ease-in-out infinite; }
+    .sp-breathe { transform-origin: 32px 32px; animation: spBreathe 3.2s ease-in-out infinite; }
+  </style>
+</helmet>
+<div style="width: 540px; height: 620px; box-sizing: border-box; padding: 28px; display: flex; flex-direction: column; gap: 18px; background: {{canvasBg}}; color: {{strong}};">
+  <!-- Header -->
+  <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;">
+    <div style="display: flex; flex-direction: column; gap: 4px;">
+      <span style="font-size: 11px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: {{sec}};">01 · MASTER BOT WIDGET</span>
+      <h1 style="margin: 0; font-size: 21px; font-weight: 650; letter-spacing: -0.02em; color: {{strong}};">Borderless Floating Companion</h1>
+    </div>
+    <div style="display: flex; align-items: center; gap: 6px;">
+      <button type="button" onClick="{{ toggleMenu }}" style="font-size: 12px; font-weight: 550; padding: 5px 11px; border-radius: 999px; border: 1px solid {{edge}}; background: {{menuBtnBg}}; color: {{menuBtnFg}}; cursor: pointer;">Context Menu</button>
+      <button type="button" onClick="{{ toggleTheme }}" style="font-size: 12px; font-weight: 550; padding: 5px 11px; border-radius: 999px; border: 1px solid {{edge}}; background: {{surface}}; color: {{ink}}; cursor: pointer;">{{themeLabel}}</button>
+    </div>
+  </div>
+
+  <!-- Light & Dark Wallpaper Contrast Verification -->
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;">
+    <!-- Over Light Desktop -->
+    <div style="border-radius: 16px; overflow: hidden; border: 1px solid rgba(0,0,0,0.10); background: #F7F7F5; display: flex; flex-direction: column;">
+      <div style="padding: 7px 12px; background: #EFEFED; border-bottom: 1px solid rgba(0,0,0,0.06); display: flex; align-items: center; justify-content: space-between;">
+        <span style="font-size: 11px; font-weight: 600; color: #5C5B58;">On Light Surface</span>
+        <span style="font-size: 11px; color: #5C5B58;">4pt stroke</span>
+      </div>
+      <div style="height: 112px; padding: 14px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+        <div style="display: flex; flex-direction: column; gap: 6px; flex: 1;">
+          <div style="height: 6px; width: 85%; border-radius: 3px; background: rgba(0,0,0,0.08);"></div>
+          <div style="height: 6px; width: 62%; border-radius: 3px; background: rgba(0,0,0,0.06);"></div>
+          <div style="height: 6px; width: 74%; border-radius: 3px; background: rgba(0,0,0,0.08);"></div>
+        </div>
+        <svg width="56" height="56" viewBox="0 0 64 64" role="img" aria-label="Spark bot on light surface" style="overflow: visible; filter: drop-shadow(0 5px 10px rgba(0,0,0,0.20));">
+          <rect x="6" y="10" width="52" height="44" rx="16" fill="{{botColor}}" stroke="#FFFFFF" stroke-width="4.5" />
+          <path d="M18 23 L27 21" stroke="{{faceInk}}" stroke-width="3.2" stroke-linecap="round" />
+          <path d="M46 23 L37 21" stroke="{{faceInk}}" stroke-width="3.2" stroke-linecap="round" />
+          <circle cx="23" cy="33" r="6" fill="#FFFFFF" />
+          <circle cx="41" cy="33" r="6" fill="#FFFFFF" />
+          <circle cx="23.5" cy="32" r="3" fill="#1A1918" />
+          <circle cx="41.5" cy="32" r="3" fill="#1A1918" />
+          <g class="sp-bob">
+            <path d="M43 4 C43 1 46 -1 51 -1 C58 -1 63 3 63 9 C63 15 58 19 51 19 L43 19 Z" fill="#FFFFFF" stroke="rgba(0,0,0,0.14)" stroke-width="2" />
+            <text x="53" y="13.5" text-anchor="middle" font-size="13" font-weight="800" fill="#1A1918">!</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Over Dark Desktop -->
+    <div style="border-radius: 16px; overflow: hidden; border: 1px solid rgba(255,255,255,0.10); background: #141417; display: flex; flex-direction: column;">
+      <div style="padding: 7px 12px; background: #1C1C21; border-bottom: 1px solid rgba(255,255,255,0.07); display: flex; align-items: center; justify-content: space-between;">
+        <span style="font-size: 11px; font-weight: 600; color: #A8A6A0;">On Dark Surface</span>
+        <span style="font-size: 11px; color: #A8A6A0;">4pt stroke</span>
+      </div>
+      <div style="height: 112px; padding: 14px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+        <div style="display: flex; flex-direction: column; gap: 6px; flex: 1;">
+          <div style="height: 6px; width: 80%; border-radius: 3px; background: rgba(255,255,255,0.10);"></div>
+          <div style="height: 6px; width: 56%; border-radius: 3px; background: rgba(255,255,255,0.07);"></div>
+          <div style="height: 6px; width: 68%; border-radius: 3px; background: rgba(255,255,255,0.10);"></div>
+        </div>
+        <svg width="56" height="56" viewBox="0 0 64 64" role="img" aria-label="Spark bot on dark surface" style="overflow: visible; filter: drop-shadow(0 6px 12px rgba(0,0,0,0.62));">
+          <rect x="6" y="10" width="52" height="44" rx="16" fill="{{botColor}}" stroke="#F7F6F2" stroke-width="4.5" />
+          <path d="M18 23 L27 21" stroke="{{faceInk}}" stroke-width="3.2" stroke-linecap="round" />
+          <path d="M46 23 L37 21" stroke="{{faceInk}}" stroke-width="3.2" stroke-linecap="round" />
+          <circle cx="23" cy="33" r="6" fill="#FFFFFF" />
+          <circle cx="41" cy="33" r="6" fill="#FFFFFF" />
+          <circle cx="23.5" cy="32" r="3" fill="#1A1918" />
+          <circle cx="41.5" cy="32" r="3" fill="#1A1918" />
+          <g class="sp-bob">
+            <path d="M43 4 C43 1 46 -1 51 -1 C58 -1 63 3 63 9 C63 15 58 19 51 19 L43 19 Z" fill="#FFFFFF" stroke="rgba(0,0,0,0.22)" stroke-width="2" />
+            <text x="53" y="13.5" text-anchor="middle" font-size="13" font-weight="800" fill="#1A1918">!</text>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4 Aggregate Priority States -->
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+    <!-- 1. Needs you -->
+    <div style="padding: 13px 14px; border-radius: 16px; background: {{stageBg}}; border: 1px solid {{line}}; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+      <div style="display: flex; flex-direction: column; gap: 3px;">
+        <span style="font-size: 13px; font-weight: 650; color: {{strong}};">Needs you</span>
+        <span style="font-size: 11px; color: {{sec}};">1st · ! approval / ? question</span>
+      </div>
+      <svg width="44" height="44" viewBox="0 0 64 64" role="img" aria-label="Needs you state" style="overflow: visible; filter: drop-shadow(0 4px 8px {{botShadow}});">
+        <rect x="6" y="10" width="52" height="44" rx="16" fill="{{botColor}}" stroke="{{botStroke}}" stroke-width="4.5" />
+        <path d="M18 23 L27 21" stroke="{{faceInk}}" stroke-width="3.2" stroke-linecap="round" />
+        <path d="M46 23 L37 21" stroke="{{faceInk}}" stroke-width="3.2" stroke-linecap="round" />
+        <circle cx="23" cy="33" r="6" fill="#FFFFFF" />
+        <circle cx="41" cy="33" r="6" fill="#FFFFFF" />
+        <circle cx="23.5" cy="32" r="3" fill="#1A1918" />
+        <circle cx="41.5" cy="32" r="3" fill="#1A1918" />
+        <g class="sp-bob">
+          <path d="M43 4 C43 1 46 -1 51 -1 C58 -1 63 3 63 9 C63 15 58 19 51 19 L43 19 Z" fill="#FFFFFF" stroke="{{bubbleStroke}}" stroke-width="2" />
+          <text x="53" y="13.5" text-anchor="middle" font-size="13" font-weight="800" fill="#1A1918">?</text>
+        </g>
+      </svg>
+    </div>
+
+    <!-- 2. Running -->
+    <div style="padding: 13px 14px; border-radius: 16px; background: {{stageBg}}; border: 1px solid {{line}}; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+      <div style="display: flex; flex-direction: column; gap: 3px;">
+        <span style="font-size: 13px; font-weight: 650; color: {{strong}};">Running</span>
+        <span style="font-size: 11px; color: {{sec}};">2nd · Active turn in progress</span>
+      </div>
+      <svg width="44" height="44" viewBox="0 0 64 64" role="img" aria-label="Running state" style="overflow: visible; filter: drop-shadow(0 4px 8px {{botShadow}});">
+        <rect x="6" y="10" width="52" height="44" rx="16" fill="{{botColor}}" stroke="{{botStroke}}" stroke-width="4.5" />
+        <circle cx="23" cy="32" r="6" fill="#FFFFFF" />
+        <circle cx="41" cy="32" r="6" fill="#FFFFFF" />
+        <g class="sp-glance">
+          <circle cx="26" cy="32" r="3" fill="#1A1918" />
+          <circle cx="44" cy="32" r="3" fill="#1A1918" />
+        </g>
+        <path d="M27 43 Q32 45 37 43" stroke="{{faceInk}}" stroke-width="2.8" stroke-linecap="round" fill="none" />
+        <circle cx="54" cy="52" r="10" fill="{{surface}}" stroke="{{botStroke}}" stroke-width="2.4" />
+        <g class="sp-spin">
+          <circle cx="54" cy="52" r="5" fill="none" stroke="{{sec}}" stroke-opacity="0.3" stroke-width="2.2" />
+          <path d="M54 47 A5 5 0 0 1 59 52" fill="none" stroke="{{strong}}" stroke-width="2.2" stroke-linecap="round" />
+        </g>
+      </svg>
+    </div>
+
+    <!-- 3. Unread -->
+    <div style="padding: 13px 14px; border-radius: 16px; background: {{stageBg}}; border: 1px solid {{line}}; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+      <div style="display: flex; flex-direction: column; gap: 3px;">
+        <span style="font-size: 13px; font-weight: 650; color: {{strong}};">Unread</span>
+        <span style="font-size: 11px; color: {{sec}};">3rd · Total unread count</span>
+      </div>
+      <svg width="44" height="44" viewBox="0 0 64 64" role="img" aria-label="Unread state" style="overflow: visible; filter: drop-shadow(0 4px 8px {{botShadow}});">
+        <rect x="6" y="10" width="52" height="44" rx="16" fill="{{botColor}}" stroke="{{botStroke}}" stroke-width="4.5" />
+        <circle cx="23" cy="30" r="5.6" fill="#FFFFFF" />
+        <circle cx="41" cy="30" r="5.6" fill="#FFFFFF" />
+        <circle cx="23" cy="30" r="2.8" fill="#1A1918" />
+        <circle cx="41" cy="30" r="2.8" fill="#1A1918" />
+        <path d="M24 41 Q32 48 40 41" stroke="{{faceInk}}" stroke-width="3" stroke-linecap="round" fill="none" />
+        <circle cx="54" cy="52" r="10.5" fill="{{badgeBg}}" stroke="{{botStroke}}" stroke-width="2.5" />
+        <text x="54" y="56" text-anchor="middle" font-size="12" font-weight="750" fill="{{badgeFg}}">3</text>
+      </svg>
+    </div>
+
+    <!-- 4. All caught up -->
+    <div style="padding: 13px 14px; border-radius: 16px; background: {{stageBg}}; border: 1px solid {{line}}; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+      <div style="display: flex; flex-direction: column; gap: 3px;">
+        <span style="font-size: 13px; font-weight: 650; color: {{strong}};">All caught up</span>
+        <span style="font-size: 11px; color: {{sec}};">4th · Resting, full opacity</span>
+      </div>
+      <svg width="44" height="44" viewBox="0 0 64 64" role="img" aria-label="All caught up state" style="overflow: visible; filter: drop-shadow(0 4px 8px {{botShadow}});">
+        <rect x="6" y="10" width="52" height="44" rx="16" fill="{{botColor}}" stroke="{{botStroke}}" stroke-width="4.5" />
+        <path d="M18 32 Q23 36 28 32" stroke="{{faceInk}}" stroke-width="3" stroke-linecap="round" fill="none" />
+        <path d="M36 32 Q41 36 46 32" stroke="{{faceInk}}" stroke-width="3" stroke-linecap="round" fill="none" />
+        <path d="M27 42 Q32 44 37 42" stroke="{{faceInk}}" stroke-width="2.6" stroke-linecap="round" fill="none" />
+      </svg>
+    </div>
+  </div>
+
+  <!-- Right-Click Native Context Menu Preview -->
+  <div style="flex: 1; border-radius: 16px; padding: 14px 18px; background: {{stageBg}}; border: 1px solid {{line}}; display: flex; align-items: center; justify-content: space-between; gap: 16px;">
+    <div style="display: flex; flex-direction: column; gap: 5px; max-width: 240px;">
+      <span style="font-size: 13px; font-weight: 650; color: {{strong}};">Drag, Hover &amp; Right-Click</span>
+      <span style="font-size: 12px; line-height: 1.45; color: {{sec}};">Drag moves anywhere across Spaces; hover opens Quick Peek; right-click opens native actions. Left-click does not open the main window.</span>
+    </div>
+
+    <div style="display: flex; align-items: flex-end; gap: 12px;">
+      <sc-if value="{{ menuOpen }}" hint-placeholder-val="{{ true }}">
+        <div style="width: 176px; border-radius: 10px; padding: 5px; box-sizing: border-box; background: {{surface}}; border: 1px solid {{edge}}; box-shadow: {{shadow}}; display: flex; flex-direction: column; gap: 2px;">
+          <button type="button" style="width: 100%; text-align: left; font-size: 12px; font-weight: 500; padding: 6px 10px; border-radius: 6px; border: none; background: {{menuHover}}; color: {{strong}}; cursor: pointer;">Open main window</button>
+          <button type="button" style="width: 100%; text-align: left; font-size: 12px; font-weight: 500; padding: 6px 10px; border-radius: 6px; border: none; background: transparent; color: {{ink}}; cursor: pointer;">Customize widget…</button>
+          <div style="height: 1px; margin: 3px 6px; background: {{line}};"></div>
+          <button type="button" style="width: 100%; text-align: left; font-size: 12px; font-weight: 500; padding: 6px 10px; border-radius: 6px; border: none; background: transparent; color: {{ink}}; cursor: pointer;">Quit Spark</button>
+        </div>
+      </sc-if>
+      <svg width="42" height="42" viewBox="0 0 64 64" role="img" aria-label="Master bot anchor" style="overflow: visible; filter: drop-shadow(0 4px 8px {{botShadow}});">
+        <rect x="6" y="10" width="52" height="44" rx="16" fill="{{botColor}}" stroke="{{botStroke}}" stroke-width="4.5" />
+        <circle cx="23" cy="30" r="5.6" fill="#FFFFFF" />
+        <circle cx="41" cy="30" r="5.6" fill="#FFFFFF" />
+        <circle cx="23" cy="30" r="2.8" fill="#1A1918" />
+        <circle cx="41" cy="30" r="2.8" fill="#1A1918" />
+        <path d="M24 41 Q32 48 40 41" stroke="{{faceInk}}" stroke-width="3" stroke-linecap="round" fill="none" />
+      </svg>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"botColor":{"editor":"color","options":["#FFBF01","#FE6A10","#429CFB","#13C16F"],"default":"#FFBF01"},"showMenu":{"editor":"boolean","default":true},"$preview":{"width":540,"height":620}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mode: null, menu: null };
+  }
+  renderVals() {
+    const mode = this.state.mode ?? this.props.theme ?? 'light';
+    const dark = mode === 'dark';
+    const menuOpen = this.state.menu ?? this.props.showMenu ?? true;
+    const botColor = this.props.botColor ?? '#FFBF01';
+    const faceInk = botColor.toLowerCase() === '#000000' ? '#FFFFFF' : '#1A1918';
+    return {
+      botColor,
+      faceInk,
+      menuOpen,
+      themeLabel: dark ? 'Light' : 'Dark',
+      canvasBg: dark ? '#131211' : '#F4F3F1',
+      stageBg: dark ? '#1D1C1A' : '#ECEBE7',
+      surface: dark ? '#1A1918' : '#FFFFFF',
+      strong: dark ? '#F7F6F2' : '#0D0D0D',
+      ink: dark ? '#E6E4DF' : '#34322D',
+      sec: dark ? '#A8A6A0' : '#5C5B58',
+      edge: dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.12)',
+      line: dark ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.08)',
+      shadow: dark ? '0 10px 28px rgba(0,0,0,0.55)' : '0 10px 24px rgba(0,0,0,0.12)',
+      botStroke: dark ? '#F7F6F2' : '#FFFFFF',
+      bubbleStroke: dark ? 'rgba(0,0,0,0.24)' : 'rgba(0,0,0,0.14)',
+      botShadow: dark ? 'rgba(0,0,0,0.62)' : 'rgba(0,0,0,0.20)',
+      badgeBg: dark ? '#F2F1ED' : '#1A1A19',
+      badgeFg: dark ? '#1A1918' : '#FFFFFF',
+      menuHover: dark ? 'rgba(255,255,255,0.10)' : 'rgba(55,53,47,0.08)',
+      menuBtnBg: menuOpen ? (dark ? '#F2F1ED' : '#1A1A19') : 'transparent',
+      menuBtnFg: menuOpen ? (dark ? '#1A1918' : '#FFFFFF') : (dark ? '#E6E4DF' : '#34322D'),
+      toggleTheme: () => this.setState({ mode: dark ? 'light' : 'dark' }),
+      toggleMenu: () => this.setState({ menu: !menuOpen }),
+    };
+  }
+}
+</script>
+</body>
+</html>

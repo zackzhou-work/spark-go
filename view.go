@@ -228,7 +228,6 @@ type app struct {
 	dragStartLocalX    float32
 	dragStartLocalY    float32
 	dragMoved          bool
-	bubbleDismissed    map[string]time.Time
 	overlayPlacedAbove bool
 	overlayTailRight   float32
 	hoverStop          chan struct{}

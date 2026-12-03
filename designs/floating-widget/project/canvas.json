@@ -1,0 +1,71 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-02T12:55:00Z"
+  },
+  "title": "Spark Floating Widget Spec",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 540,
+      "h": 620,
+      "title": "1. Master Bot · States & Context Menu",
+      "is_interactive": true
+    },
+    "HoverPeek.dc.html": {
+      "x": 620,
+      "y": 0,
+      "w": 540,
+      "h": 620,
+      "title": "2. Hover Peek Card",
+      "is_interactive": true
+    },
+    "HoverPeekEmpty.dc.html": {
+      "x": 620,
+      "y": 740,
+      "w": 540,
+      "h": 620,
+      "title": "2b. Hover Peek · Empty State",
+      "is_interactive": true
+    },
+    "CalloutBubbles.dc.html": {
+      "x": 1240,
+      "y": 0,
+      "w": 540,
+      "h": 620,
+      "title": "3. Needs-You Callout Bubbles",
+      "is_interactive": true
+    },
+    "MainWindowEntry.dc.html": {
+      "x": 1860,
+      "y": 0,
+      "w": 540,
+      "h": 620,
+      "title": "4. Collapse Entry & Customizer",
+      "is_interactive": true
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "HoverPeek.dc.html",
+    "HoverPeekEmpty.dc.html",
+    "CalloutBubbles.dc.html",
+    "MainWindowEntry.dc.html"
+  ],
+  "notes": {
+    "spec_title": {
+      "x": 0,
+      "y": -250,
+      "text": "Spark Floating Widget · Final Design Spec",
+      "kind": "title1",
+      "maxW": 2400
+    }
+  },
+  "designSystems": []
+}

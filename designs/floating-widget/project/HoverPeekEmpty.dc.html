@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Hover Peek · Empty State</title>
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+  </style>
+</helmet>
+<div style="width: 540px; height: 620px; box-sizing: border-box; padding: 28px; display: flex; flex-direction: column; gap: 18px; background: {{canvasBg}}; color: {{strong}};">
+  <!-- Header -->
+  <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;">
+    <div style="display: flex; flex-direction: column; gap: 4px;">
+      <span style="font-size: 11px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: {{sec}};">02B · EMPTY STATE (OPTION C)</span>
+      <h1 style="margin: 0; font-size: 21px; font-weight: 650; letter-spacing: -0.02em; color: {{strong}};">All Caught Up · Home Icon</h1>
+    </div>
+    <div style="display: flex; align-items: center; gap: 6px;">
+      <button type="button" onClick="{{ toggleIcon }}" style="font-size: 12px; font-weight: 550; padding: 5px 11px; border-radius: 999px; border: 1px solid {{edge}}; background: {{primary}}; color: {{onPrimary}}; cursor: pointer;">{{iconBtnLabel}}</button>
+      <button type="button" onClick="{{ toggleTheme }}" style="font-size: 12px; font-weight: 550; padding: 5px 11px; border-radius: 999px; border: 1px solid {{edge}}; background: {{surface}}; color: {{ink}}; cursor: pointer;">{{themeLabel}}</button>
+    </div>
+  </div>
+
+  <!-- Desktop Stage -->
+  <div style="flex: 1; border-radius: 20px; padding: 22px; background: {{desktopBg}}; border: 1px solid {{line}}; display: flex; flex-direction: column; justify-content: space-between;">
+    <div style="display: flex; align-items: center; justify-content: space-between;">
+      <div style="display: flex; align-items: center; gap: 6px;">
+        <span style="width: 9px; height: 9px; border-radius: 999px; background: {{dotBg}}; display: inline-block;"></span>
+        <span style="width: 9px; height: 9px; border-radius: 999px; background: {{dotBg}}; display: inline-block;"></span>
+        <span style="width: 9px; height: 9px; border-radius: 999px; background: {{dotBg}}; display: inline-block;"></span>
+        <span style="font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: {{sec}}; margin-left: 6px;">main.go — Editor</span>
+      </div>
+      <span style="font-size: 11px; font-weight: 550; color: {{sec}};">268 × 92px · Top-right Home</span>
+    </div>
+
+    <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 12px;">
+      <!-- Option C: Optically centered icon + label, Home icon tucked in top-right corner -->
+      <div style="position: relative; width: 268px; height: 92px; border-radius: 18px; padding: 14px; box-sizing: border-box; background: {{surface}}; border: 1px solid {{edge}}; box-shadow: {{shadow}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;">
+        <button type="button" aria-label="Open main window" title="Open main window" style="position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 999px; border: none; background: transparent; color: {{sec}}; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2.5 7.5 L8 2.8 L13.5 7.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M4.2 6.4 V13 A0.8 0.8 0 0 0 5 13.8 H11 A0.8 0.8 0 0 0 11.8 13 V6.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+
+        <span style="width: 26px; height: 26px; border-radius: 999px; background: {{chipBg}}; color: {{strong}}; display: inline-flex; align-items: center; justify-content: center;">
+          <sc-if value="{{ isCheck }}" hint-placeholder-val="{{ true }}">
+            <svg width="13" height="13" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.3 L5 8.8 L9.5 3.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </sc-if>
+          <sc-if value="{{ isSparkle }}" hint-placeholder-val="{{ false }}">
+            <svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.5 L8.3 5.7 L12.5 7 L8.3 8.3 L7 12.5 L5.7 8.3 L1.5 7 L5.7 5.7 Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" /></svg>
+          </sc-if>
+        </span>
+        <span style="font-size: 13px; font-weight: 580; color: {{strong}};">All caught up</span>
+      </div>
+
+      <!-- Resting Master Bot Anchor -->
+      <svg width="52" height="52" viewBox="0 0 64 64" role="img" aria-label="Resting master bot" style="overflow: visible; filter: drop-shadow(0 5px 10px {{botShadow}});">
+        <rect x="6" y="10" width="52" height="44" rx="16" fill="#FFBF01" stroke="{{botStroke}}" stroke-width="4.5" />
+        <path d="M18 32 Q23 36 28 32" stroke="#1A1918" stroke-width="3" stroke-linecap="round" fill="none" />
+        <path d="M36 32 Q41 36 46 32" stroke="#1A1918" stroke-width="3" stroke-linecap="round" fill="none" />
+        <path d="M27 42 Q32 44 37 42" stroke="#1A1918" stroke-width="2.6" stroke-linecap="round" fill="none" />
+      </svg>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: {{sec}};">
+    <span>Home icon opens main window (tooltip on hover)</span>
+    <span>No secondary copy</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"icon":{"editor":"enum","options":["check","sparkle"],"default":"check"},"$preview":{"width":540,"height":620}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mode: null, icon: null };
+  }
+  renderVals() {
+    const mode = this.state.mode ?? this.props.theme ?? 'light';
+    const dark = mode === 'dark';
+    const icon = this.state.icon ?? this.props.icon ?? 'check';
+    return {
+      isCheck: icon === 'check',
+      isSparkle: icon === 'sparkle',
+      iconBtnLabel: icon === 'check' ? 'Icon: Check' : 'Icon: Sparkle',
+      themeLabel: dark ? 'Light' : 'Dark',
+      canvasBg: dark ? '#131211' : '#F4F3F1',
+      desktopBg: dark ? '#16171C' : '#E3E7EF',
+      surface: dark ? '#1A1918' : '#FFFFFF',
+      strong: dark ? '#F7F6F2' : '#0D0D0D',
+      ink: dark ? '#E6E4DF' : '#34322D',
+      sec: dark ? '#A8A6A0' : '#5C5B58',
+      primary: dark ? '#F2F1ED' : '#1A1A19',
+      onPrimary: dark ? '#1A1918' : '#FFFFFF',
+      chipBg: dark ? 'rgba(255,255,255,0.09)' : 'rgba(55,53,47,0.08)',
+      dotBg: dark ? 'rgba(255,255,255,0.20)' : 'rgba(0,0,0,0.16)',
+      edge: dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.12)',
+      line: dark ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.08)',
+      shadow: dark ? '0 12px 30px rgba(0,0,0,0.55)' : '0 12px 28px rgba(0,0,0,0.13)',
+      botStroke: dark ? '#F7F6F2' : '#FFFFFF',
+      botShadow: dark ? 'rgba(0,0,0,0.62)' : 'rgba(0,0,0,0.22)',
+      toggleIcon: () => this.setState({ icon: icon === 'check' ? 'sparkle' : 'check' }),
+      toggleTheme: () => this.setState({ mode: dark ? 'light' : 'dark' }),
+    };
+  }
+}
+</script>
+</body>
+</html>
