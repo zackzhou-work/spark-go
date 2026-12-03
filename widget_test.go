@@ -287,21 +287,33 @@ func TestWidgetViewMoodsDragVsClickAndContextMenu(t *testing.T) {
 		t.Fatal("dragging widget should keep widgetMode true")
 	}
 
-	// Click (< 4pt) must expand out of widget mode.
+	// Click (< 4pt) must NOT expand out of widget mode.
 	tt.ClickAt(cx, cy)
-	if a.widgetMode {
-		t.Fatal("clicking widget without dragging should expand from widget")
+	if !a.widgetMode {
+		t.Fatal("clicking widget without dragging should keep widgetMode true")
 	}
 
-	// Right-click opens native context menu and Customize widget… opens editor.
+	// Right-click opens native context menu with Open main window and Customize widget….
 	a.widgetMode = true
 	tt.Frame()
 	if err := tt.RightClick("Spark floating widget"); err != nil {
 		t.Fatalf("right click failed: %v", err)
 	}
-	wantMenu := []string{"Open Spark", "Customize widget…", "-", "Quit Spark"}
+	wantMenu := []string{"Open main window", "Customize widget…", "-", "Quit Spark"}
 	if got := tt.Menu(); !slices.Equal(got, wantMenu) {
 		t.Fatalf("context menu = %v, want %v", got, wantMenu)
+	}
+	if err := tt.ChooseMenuItem("Open main window"); err != nil {
+		t.Fatalf("choose Open main window failed: %v", err)
+	}
+	if a.widgetMode {
+		t.Fatal("Open main window should expand from widget")
+	}
+
+	a.widgetMode = true
+	tt.Frame()
+	if err := tt.RightClick("Spark floating widget"); err != nil {
+		t.Fatalf("second right click failed: %v", err)
 	}
 	if err := tt.ChooseMenuItem("Customize widget…"); err != nil {
 		t.Fatalf("choose Customize widget failed: %v", err)
@@ -316,13 +328,23 @@ func TestOverlayPeekViewInteractions(t *testing.T) {
 	a.widgetHoverPeek = true
 	snap := a.widgetSnapshot()
 	cw, ch := overlayCardSize(overlayPeek, snap)
+	if cw != peekCardWidth {
+		t.Fatalf("peek width = %d, want %d", cw, peekCardWidth)
+	}
 	tt := ui.NewTester(a.overlayView, cw+2*overlayShadowPad, ch+2*overlayShadowPad)
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Frame()
 
-	for _, want := range []string{"Today", "Open Spark ↗", "acme-web", "search-api", "Respond"} {
+	for _, want := range []string{"Agents", "acme-web", "Wants permission · Claude", "search-api", "Respond"} {
 		if !tt.HasText(want) {
 			t.Errorf("peek card missing %q; texts=%v", want, tt.Texts())
+		}
+	}
+	for _, unwanted := range []string{"Today", "Open Spark ↗", "Click row to jump", "caught up", "Working ·", "to read"} {
+		for _, got := range tt.Texts() {
+			if strings.Contains(got, unwanted) {
+				t.Errorf("peek card should not contain %q, found %q", unwanted, got)
+			}
 		}
 	}
 
@@ -337,12 +359,62 @@ func TestOverlayPeekViewInteractions(t *testing.T) {
 		t.Fatalf("jumping from Peek should stay in widget mode and close Peek, got widgetMode=%v peek=%v", a.widgetMode, a.widgetHoverPeek)
 	}
 
-	// Quiet state renders All caught up.
-	a.groups = nil
+	// Home icon opens main window from active Peek.
 	a.widgetHoverPeek = true
 	tt.Frame()
-	if !tt.HasText("All caught up") || !tt.HasText("No agents waiting or running.") {
-		t.Fatalf("quiet peek missing empty copy, got %v", tt.Texts())
+	if err := tt.Click("Open main window"); err != nil {
+		t.Fatalf("active peek Home icon click failed: %v", err)
+	}
+	if a.widgetMode {
+		t.Fatal("clicking Home icon in active Peek should expand main window")
+	}
+
+	// Quiet state renders Option C centered All caught up with top-right Home icon and no secondary copy.
+	a.groups = nil
+	a.widgetMode = true
+	a.widgetHoverPeek = true
+	tt.Frame()
+	if !tt.HasText("All caught up") {
+		t.Fatalf("quiet peek missing All caught up, got %v", tt.Texts())
+	}
+	if tt.HasText("No agents waiting or running.") || tt.HasText("Agents") {
+		t.Fatalf("quiet peek should not show secondary copy or Agents header, got %v", tt.Texts())
+	}
+	if err := tt.Click("Open main window"); err != nil {
+		t.Fatalf("quiet peek Home icon click failed: %v", err)
+	}
+	if a.widgetMode {
+		t.Fatal("clicking Home icon in quiet Peek should expand main window")
+	}
+}
+
+func TestOverlayPeekScrollsBeyondFiveRows(t *testing.T) {
+	now := time.Now()
+	groups := []monitor.ProjectGroup{
+		{ProjectName: "wait-1", Sessions: []monitor.SessionItem{{ID: "w1", Source: monitor.SourceClaude, State: monitor.Waiting, WaitReason: monitor.WaitPermission, IsToday: true, ActivityAt: now}}},
+		{ProjectName: "run-1", Sessions: []monitor.SessionItem{{ID: "r1", Source: monitor.SourceCodex, State: monitor.Running, IsToday: true, ActivityAt: now.Add(-1 * time.Minute)}}},
+		{ProjectName: "run-2", Sessions: []monitor.SessionItem{{ID: "r2", Source: monitor.SourceCodex, State: monitor.Running, IsToday: true, ActivityAt: now.Add(-2 * time.Minute)}}},
+		{ProjectName: "run-3", Sessions: []monitor.SessionItem{{ID: "r3", Source: monitor.SourceCodex, State: monitor.Running, IsToday: true, ActivityAt: now.Add(-3 * time.Minute)}}},
+		{ProjectName: "run-4", Sessions: []monitor.SessionItem{{ID: "r4", Source: monitor.SourceCodex, State: monitor.Running, IsToday: true, ActivityAt: now.Add(-4 * time.Minute)}}},
+		{ProjectName: "run-5", Sessions: []monitor.SessionItem{{ID: "r5", Source: monitor.SourceCodex, State: monitor.Running, IsToday: true, ActivityAt: now.Add(-5 * time.Minute)}}},
+		{ProjectName: "run-6", Sessions: []monitor.SessionItem{{ID: "r6", Source: monitor.SourceCodex, State: monitor.Running, IsToday: true, ActivityAt: now.Add(-6 * time.Minute)}}},
+	}
+	a := &app{groups: groups, widgetMode: true, widgetHoverPeek: true}
+	snap := a.widgetSnapshot()
+	if len(snap.peekRows) != 7 {
+		t.Fatalf("peekRows = %d, want all 7 active rows preserved for scrolling", len(snap.peekRows))
+	}
+	contentH, viewportH := peekListHeight(snap.peekRows)
+	wantViewportH := peekNeedsRowHeight + 4*peekCompactRowHeight + 4*peekRowGap
+	if viewportH != wantViewportH || contentH <= viewportH {
+		t.Fatalf("peekListHeight = (%d, %d), want contentH > viewportH == %d", contentH, viewportH, wantViewportH)
+	}
+	cw, ch := overlayCardSize(overlayPeek, snap)
+	tt := ui.NewTester(a.overlayView, cw+2*overlayShadowPad, ch+2*overlayShadowPad)
+	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
+	tt.Frame()
+	if !tt.HasText("wait-1") || !tt.HasText("run-6") {
+		t.Fatalf("scrollable peek should include both top and bottom rows in tree, got %v", tt.Texts())
 	}
 }
 
@@ -365,10 +437,13 @@ func TestOverlayCalloutBubblesStackDismissAndLater(t *testing.T) {
 	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
 	tt.Frame()
 
-	for _, want := range []string{"+1 more · Open Spark", "proj-d", "proj-c", "proj-b", "Respond in Claude", "Later"} {
+	for _, want := range []string{"+1 more ↗", "proj-d", "proj-c", "proj-b", "Wants permission · Claude", "Asked you a question · Claude", "Respond", "Later"} {
 		if !tt.HasText(want) {
 			t.Errorf("callout bubbles missing %q; texts=%v", want, tt.Texts())
 		}
+	}
+	if tt.HasText("Respond in Claude") || tt.HasText("+1 more · Open Spark") {
+		t.Errorf("callout bubbles should use simplified CTA and overflow copy, got %v", tt.Texts())
 	}
 	if tt.HasText("proj-a") {
 		t.Error("4th oldest bubble should be collapsed into overflow")
@@ -379,7 +454,7 @@ func TestOverlayCalloutBubblesStackDismissAndLater(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if tt.HasText("proj-d") || !tt.HasText("proj-a") || tt.HasText("+1 more · Open Spark") {
+	if tt.HasText("proj-d") || !tt.HasText("proj-a") || tt.HasText("+1 more ↗") {
 		t.Fatalf("Later should snooze proj-d and pull proj-a into stack; texts=%v", tt.Texts())
 	}
 
@@ -426,5 +501,15 @@ func TestWidgetCharacterEditorSavesAndStaysOpenWithoutProject(t *testing.T) {
 	}
 	if back.widgetCharacter() != want {
 		t.Fatalf("on-disk widget character = %v, want %v", back.widgetCharacter(), want)
+	}
+}
+
+func TestMainWindowNeedsYouShowsSourceSubtitle(t *testing.T) {
+	a := demoApp()
+	for _, width := range []int{640, 340} {
+		tt := newViewTester(a, width, 640)
+		if !tt.HasText("Wants permission · Claude") {
+			t.Fatalf("main window width=%d missing source subtitle on Needs you card; texts=%v", width, tt.Texts())
+		}
 	}
 }

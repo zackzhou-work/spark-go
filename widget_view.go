@@ -48,8 +48,8 @@ func (a *app) syncWidget() {
 	a.syncOverlay()
 }
 
-// widgetView draws the borderless Master Bot floating window, handling drag-vs-click
-// positioning, idle translucency, and the native context menu.
+// widgetView draws the borderless Master Bot floating window, handling drag positioning
+// and the native context menu.
 func (a *app) widgetView(c *ui.Context) {
 	c.Root().Background(ui.Transparent)
 	p := a.currentPalette(c)
@@ -74,7 +74,7 @@ func (a *app) widgetView(c *ui.Context) {
 	stage := ui.Box(c).Size(widgetWinSize, widgetWinSize).Center()
 
 	stage.Children(func() {
-		hit := ui.Box(c).Key("widget-hit").Size(68, 68).Center().Cursor(ui.CursorPointer).
+		hit := ui.Box(c).Key("widget-hit").Size(68, 68).Center().
 			Label("Spark floating widget")
 
 		hit.HandleInput(func(ev ui.InputEvent) bool {
@@ -130,9 +130,7 @@ func (a *app) widgetView(c *ui.Context) {
 				wasDrag := a.dragMoved
 				a.widgetDragging = false
 				a.dragMoved = false
-				if !wasDrag {
-					a.expandFromWidget()
-				} else {
+				if wasDrag {
 					if a.widgetWin != nil {
 						x, y := a.widgetWin.Position()
 						a.saveWidgetPosition(x, y)
@@ -145,7 +143,7 @@ func (a *app) widgetView(c *ui.Context) {
 		})
 
 		hit.ContextMenu(func(m *ui.Menu) {
-			if m.Item("Open Spark").Chosen() {
+			if m.Item("Open main window").Chosen() {
 				a.expandFromWidget()
 			}
 			if m.Item("Customize widget…").Chosen() {
@@ -181,15 +179,11 @@ func overlayCardSize(mode overlayMode, snap widgetSnapshot) (w, h int) {
 	switch mode {
 	case overlayPeek:
 		w = peekCardWidth
-		if len(snap.visiblePeek) == 0 {
-			return w, 129
+		if len(snap.peekRows) == 0 {
+			return w, peekEmptyHeight
 		}
-		n := len(snap.visiblePeek)
-		h = 22 + 31 + 4 + n*46 + (n-1)*2
-		if snap.caughtUpCount > 0 || snap.overflowPeek > 0 {
-			h += 28
-		}
-		return w, h
+		_, listH := peekListHeight(snap.peekRows)
+		return w, 18 + peekHeaderHeight + 2 + listH
 	case overlayBubbles:
 		w = bubbleCardWidth
 		n := len(snap.visibleAlerts)
@@ -276,56 +270,56 @@ func (a *app) overlayView(c *ui.Context) {
 }
 
 func (a *app) peekCardView(c *ui.Context, p palette, snap widgetSnapshot, width int, shadowCol ui.Color) {
+	if len(snap.peekRows) == 0 {
+		box := ui.Box(c).Key("peek-card").Width(float32(width)).Height(peekEmptyHeight).Radius(18).
+			Border(1, p.edge).Background(p.bg).Shadow(0, 4, 14, 0, shadowCol)
+		box.Children(func() {
+			ui.Column(c).Fill().Center().Gap(7).Children(func() {
+				ui.Box(c).Size(26, 26).Radius(13).Background(p.fill).Center().Children(func() {
+					ui.Icon(c, checkIcon).Size(13, 13).TextColor(p.strong)
+				})
+				ui.Text(c, "All caught up").FontSize(13).FontWeight(580).TextColor(p.strong)
+			})
+			ui.Box(c).Absolute().Top(8).Right(8).Children(func() {
+				a.peekHomeButton(c, p)
+			})
+		})
+		return
+	}
+
 	box := ui.Column(c).Key("peek-card").Width(float32(width)).Radius(18).
-		Border(1, p.edge).Background(p.bg).Shadow(0, 4, 14, 0, shadowCol).Padding(10).Gap(4)
+		Border(1, p.edge).Background(p.bg).Shadow(0, 4, 14, 0, shadowCol).Padding(8).Gap(2)
 
 	box.Children(func() {
-		ui.Row(c).Height(30).Padding(0, 6, 8, 6).AlignItems(ui.Center).Children(func() {
-			ui.Row(c).Grow(1).Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, "Today").FontSize(13).FontWeight(620).TextColor(p.strong)
-				if len(snap.peekRows) > 0 {
-					ui.Text(c, fmt.Sprintf("%d active", len(snap.peekRows))).FontSize(11).TextColor(p.sec)
+		ui.Row(c).Height(peekHeaderHeight).FillWidth().Padding(0, 2, 4, 8).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, "Agents").Grow(1).FontSize(12).FontWeight(600).TextColor(p.sec)
+			a.peekHomeButton(c, p)
+		})
+
+		renderRows := func() {
+			ui.Column(c).FillWidth().Gap(peekRowGap).Children(func() {
+				for _, row := range snap.peekRows {
+					a.peekRowView(c.Key("peek:"+row.project), p, row)
 				}
 			})
-			openBtn := ui.Row(c).Height(22).Padding(0, 8).Radius(11).Center().Cursor(ui.CursorPointer).Label("Open Spark")
-			openBtn.Background(animatedStateColor(openBtn, "peek-open", ui.Transparent, p.fill, p.fillPress, true))
-			openBtn.OnClick(func() { a.expandFromWidget() })
-			openBtn.Children(func() {
-				ui.Text(c, "Open Spark ↗").FontSize(12).FontWeight(510).TextColor(p.sec)
-			})
-		})
-		ui.Box(c).Height(1).FillWidth().Background(p.line)
-
-		if len(snap.visiblePeek) == 0 {
-			ui.Column(c).Height(76).FillWidth().Center().Gap(4).Children(func() {
-				ui.Text(c, "All caught up").FontSize(14).FontWeight(590).TextColor(p.strong)
-				ui.Text(c, "No agents waiting or running.").FontSize(12).TextColor(p.sec)
-			})
-			return
 		}
 
-		ui.Column(c).FillWidth().Gap(2).Children(func() {
-			for _, row := range snap.visiblePeek {
-				a.peekRowView(c.Key("peek:"+row.project), p, row)
-			}
-		})
-
-		if snap.caughtUpCount > 0 || snap.overflowPeek > 0 {
-			ui.Column(c).FillWidth().Padding(4, 0, 0, 0).Gap(6).Children(func() {
-				ui.Box(c).Height(1).FillWidth().Background(p.line)
-				ui.Row(c).Height(18).Padding(0, 8).AlignItems(ui.Center).Children(func() {
-					footer := fmt.Sprintf("%d caught up", snap.caughtUpCount)
-					if snap.overflowPeek > 0 {
-						footer = fmt.Sprintf("+%d more active", snap.overflowPeek)
-						if snap.caughtUpCount > 0 {
-							footer += fmt.Sprintf(" · %d caught up", snap.caughtUpCount)
-						}
-					}
-					ui.Text(c, footer).Grow(1).FontSize(11).TextColor(p.sec)
-					ui.Text(c, "Click row to jump").FontSize(11).TextColor(p.sec)
-				})
-			})
+		contentH, viewportH := peekListHeight(snap.peekRows)
+		if contentH > viewportH {
+			scroller(c.Key("peek-scroll")).FillWidth().Height(float32(viewportH)).Children(renderRows)
+		} else {
+			renderRows()
 		}
+	})
+}
+
+func (a *app) peekHomeButton(c *ui.Context, p palette) {
+	btn := ui.ButtonBase(c).Size(24, 24).Radius(12).Center().Cursor(ui.CursorPointer).
+		Label("Open main window").Tooltip("Open main window")
+	btn.Background(animatedStateColor(btn, "peek-open", ui.Transparent, p.fill, p.fillPress, true))
+	btn.OnClick(func() { a.expandFromWidget() })
+	btn.Children(func() {
+		ui.Icon(c, homeIcon).Size(14, 14).TextColor(p.sec)
 	})
 }
 
@@ -333,11 +327,18 @@ func (a *app) peekRowView(c *ui.Context, p palette, row widgetPeekRow) {
 	s := row.session
 	hot := row.mood == moodNeedsYou
 	baseBg, hoverBg, pressBg := ui.Transparent, p.rowHover, p.rowPress
+	rowH := float32(peekRowHeight(row))
+	radius := float32(11)
+	avatarSize := float32(24)
+	label := row.project + ", " + widgetMoodLabel(row.mood)
 	if hot {
 		baseBg, hoverBg, pressBg = p.tileHot, p.tileHotHover, p.tileHotPress
+		radius = 12
+		avatarSize = 26
+		label = row.project + ", " + waitSubtitle(s)
 	}
-	tile := ui.Row(c).Height(46).FillWidth().Radius(12).Padding(0, 8).Gap(10).AlignItems(ui.Center).
-		Label(row.project + ", " + peekRowSubtitle(row))
+	tile := ui.Row(c).Height(rowH).FillWidth().Radius(radius).Padding(0, 8).Gap(9).AlignItems(ui.Center).
+		Label(label)
 	tileBg := animatedStateColor(tile, "peek-row", baseBg, hoverBg, pressBg, s.Jumpable())
 	tile.Background(tileBg)
 	if s.Jumpable() {
@@ -356,11 +357,15 @@ func (a *app) peekRowView(c *ui.Context, p palette, row widgetPeekRow) {
 		if hot {
 			ground = tileBg
 		}
-		a.avatar(c, row.project, row.mood, dressed(row.prop, p, ground), 26)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			ui.Text(c, row.project).SingleLine().FontSize(13).FontWeight(550).TextColor(p.strong)
-			ui.Text(c, peekRowSubtitle(row)).SingleLine().FontSize(11).TextColor(p.sec)
-		})
+		a.avatar(c, row.project, row.mood, dressed(row.prop, p, ground), avatarSize)
+		if hot {
+			ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+				ui.Text(c, row.project).SingleLine().FontSize(13).FontWeight(590).TextColor(p.strong)
+				ui.Text(c, waitSubtitle(s)).SingleLine().FontSize(11).TextColor(p.sec)
+			})
+		} else {
+			ui.Text(c, row.project).SingleLine().Grow(1).MinWidth(0).FontSize(13).FontWeight(550).TextColor(p.strong)
+		}
 		switch row.mood {
 		case moodNeedsYou:
 			if s.Jumpable() {
@@ -382,29 +387,6 @@ func (a *app) peekRowView(c *ui.Context, p palette, row widgetPeekRow) {
 	})
 }
 
-func peekRowSubtitle(row widgetPeekRow) string {
-	src := row.session.Source.String()
-	switch row.mood {
-	case moodNeedsYou:
-		if src != "" {
-			return waitLine(row.session.WaitReason) + " · " + src
-		}
-		return waitLine(row.session.WaitReason)
-	case moodWorking:
-		if row.running > 1 {
-			return fmt.Sprintf("Working on %d", row.running)
-		}
-		if src != "" {
-			return "Working · " + src
-		}
-		return "Working"
-	case moodToRead:
-		return fmt.Sprintf("%d to read", row.prop.count)
-	default:
-		return "All caught up"
-	}
-}
-
 func (a *app) calloutBubblesView(c *ui.Context, p palette, snap widgetSnapshot, width int, shadowCol ui.Color) {
 	if len(snap.visibleAlerts) == 0 {
 		return
@@ -421,7 +403,7 @@ func (a *app) calloutBubblesView(c *ui.Context, p palette, snap widgetSnapshot, 
 			pill.Background(animatedStateColor(pill, "overflow", p.bg, p.tileHover, p.tilePress, true))
 			pill.OnClick(func() { a.expandFromWidget() })
 			pill.Children(func() {
-				ui.Text(c, fmt.Sprintf("+%d more · Open Spark", snap.overflowAlerts)).FontSize(11).FontWeight(550).TextColor(p.ink)
+				ui.Text(c, fmt.Sprintf("+%d more ↗", snap.overflowAlerts)).FontSize(11).FontWeight(550).TextColor(p.ink)
 			})
 		}
 
@@ -460,18 +442,17 @@ func (a *app) primaryBubbleView(c *ui.Context, p palette, alert widgetAlert, wid
 				a.avatar(c, alert.project, moodNeedsYou, dressed(prop{glyph: alert.glyph}, p, p.bg), 30)
 				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
 					ui.Text(c, alert.project).SingleLine().FontSize(13).FontWeight(600).TextColor(p.strong)
-					sub := waitLine(s.WaitReason)
-					if src := s.Source.String(); src != "" {
-						sub += " · " + src
-					}
-					ui.Text(c, sub).SingleLine().FontSize(11).TextColor(p.sec)
+					ui.Text(c, waitSubtitle(s)).SingleLine().FontSize(11).TextColor(p.sec)
 				})
 				a.bubbleDismissButton(c, p, s, 24)
 			})
 			ui.Row(c).Height(32).FillWidth().Gap(7).AlignItems(ui.Center).Children(func() {
 				if s.Jumpable() {
-					isPrimary := s.WaitReason != monitor.WaitQuestion
-					pillButton(c, p, answerLabel(s), isPrimary, 32, 12).Grow(1).OnClick(func() {
+					label, isPrimary := "Respond", true
+					if s.WaitReason == monitor.WaitQuestion {
+						label, isPrimary = "Answer", false
+					}
+					pillButton(c, p, label, isPrimary, 32, 12).Grow(1).OnClick(func() {
 						jumpToSession(c, s)
 					})
 				} else {
@@ -529,11 +510,7 @@ func (a *app) secondaryBubbleView(c *ui.Context, p palette, alert widgetAlert, w
 		a.avatar(c, alert.project, moodNeedsYou, dressed(prop{glyph: alert.glyph}, p, p.bg), 26)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
 			ui.Text(c, alert.project).SingleLine().FontSize(13).FontWeight(590).TextColor(p.strong)
-			sub := waitLine(s.WaitReason)
-			if src := s.Source.String(); src != "" {
-				sub += " · " + src
-			}
-			ui.Text(c, sub).SingleLine().FontSize(11).TextColor(p.sec)
+			ui.Text(c, waitSubtitle(s)).SingleLine().FontSize(11).TextColor(p.sec)
 		})
 		if s.Jumpable() {
 			label, primary := "Respond", true

@@ -30,6 +30,10 @@ var (
 	closeSVG []byte
 	//go:embed icons/widget-collapse.svg
 	widgetCollapseSVG []byte
+	//go:embed icons/home.svg
+	homeSVG []byte
+	//go:embed icons/check.svg
+	checkSVG []byte
 
 	pinFilledIcon      = ui.MustParseSVG(pinFilledSVG)
 	pinOutlineIcon     = ui.MustParseSVG(pinOutlineSVG)
@@ -37,6 +41,8 @@ var (
 	chevronLeftIcon    = ui.MustParseSVG(chevronLeftSVG)
 	closeIcon          = ui.MustParseSVG(closeSVG)
 	widgetCollapseIcon = ui.MustParseSVG(widgetCollapseSVG)
+	homeIcon           = ui.MustParseSVG(homeSVG)
+	checkIcon          = ui.MustParseSVG(checkSVG)
 )
 
 // palette is a monochrome interface where colour comes only from the characters; the
@@ -622,7 +628,7 @@ func (a *app) needsRow(c *ui.Context, p palette, card projectCard) {
 		a.projectAvatar(c, card.group.ProjectName, bucketNeeds, card.mood, dressed(card.prop, p, tileBg), tileBg, 40)
 		ui.Column(c).Grow(1).MinWidth(0).Children(func() {
 			ui.Text(c, card.group.ProjectName).SingleLine().FontSize(16).LineHeight(20.0 / 16).FontWeight(510)
-			ui.Text(c, waitLine(card.waiting.WaitReason)).SingleLine().FontSize(14).LineHeight(20.0 / 14).TextColor(p.sec)
+			ui.Text(c, waitSubtitle(card.waiting)).SingleLine().FontSize(14).LineHeight(20.0 / 14).TextColor(p.sec)
 		})
 		// A session spark can't open has nowhere for this button to go, so it isn't offered;
 		// the project page explains why
@@ -645,7 +651,7 @@ func (a *app) needsStack(c *ui.Context, p palette, card projectCard) {
 			a.projectAvatar(c, card.group.ProjectName, bucketNeeds, card.mood, dressed(card.prop, p, tileBg), tileBg, 34)
 			ui.Column(c).Grow(1).MinWidth(0).Children(func() {
 				ui.Text(c, card.group.ProjectName).SingleLine().FontSize(15).LineHeight(20.0 / 15).FontWeight(510)
-				ui.Text(c, waitLine(card.waiting.WaitReason)).SingleLine().FontSize(13).LineHeight(18.0 / 13).TextColor(p.sec)
+				ui.Text(c, waitSubtitle(card.waiting)).SingleLine().FontSize(13).LineHeight(18.0 / 13).TextColor(p.sec)
 			})
 		})
 		if card.waiting.Jumpable() {
@@ -669,6 +675,14 @@ func waitLine(r monitor.WaitReason) string {
 		return "Asked you a question"
 	}
 	return "Wants permission"
+}
+
+func waitSubtitle(s monitor.SessionItem) string {
+	sub := waitLine(s.WaitReason)
+	if src := s.Source.String(); src != "" {
+		return sub + " · " + src
+	}
+	return sub
 }
 
 func (a *app) smallTile(c *ui.Context, p palette, card projectCard) {

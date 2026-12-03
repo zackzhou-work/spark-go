@@ -22,14 +22,19 @@ const (
 	widgetHoverPollEvery  = 80 * time.Millisecond
 	widgetDragThreshold   = 4
 
-	maxStackedBubbles = 3
-	maxPeekRows       = 5
-	peekCardWidth     = 312
-	bubbleCardWidth   = 308
-	overlayShadowPad  = 28
-	overlayAnchorGap  = 10
-	overlayScreenPad  = 12
-	bubbleTailSize    = 11
+	maxStackedBubbles    = 3
+	maxVisiblePeekRows   = 5
+	peekCardWidth        = 268
+	peekHeaderHeight     = 28
+	peekNeedsRowHeight   = 46
+	peekCompactRowHeight = 38
+	peekRowGap           = 2
+	peekEmptyHeight      = 92
+	bubbleCardWidth      = 308
+	overlayShadowPad     = 28
+	overlayAnchorGap     = 10
+	overlayScreenPad     = 12
+	bubbleTailSize       = 11
 )
 
 type overlayMode int
@@ -64,8 +69,6 @@ type widgetSnapshot struct {
 	visibleAlerts  []widgetAlert
 	overflowAlerts int
 	peekRows       []widgetPeekRow
-	visiblePeek    []widgetPeekRow
-	overflowPeek   int
 	caughtUpCount  int
 }
 
@@ -208,13 +211,31 @@ func buildWidgetSnapshot(groups []monitor.ProjectGroup, snoozed, dismissed map[s
 		}
 		return y.activity.Compare(x.activity)
 	})
-	if len(snap.peekRows) > maxPeekRows {
-		snap.visiblePeek = snap.peekRows[:maxPeekRows]
-		snap.overflowPeek = len(snap.peekRows) - maxPeekRows
-	} else {
-		snap.visiblePeek = snap.peekRows
-	}
 	return snap
+}
+
+func peekRowHeight(row widgetPeekRow) int {
+	if row.mood == moodNeedsYou {
+		return peekNeedsRowHeight
+	}
+	return peekCompactRowHeight
+}
+
+func peekListHeight(rows []widgetPeekRow) (contentH, viewportH int) {
+	for i, row := range rows {
+		rh := peekRowHeight(row)
+		if i > 0 {
+			contentH += peekRowGap
+		}
+		contentH += rh
+		if i < maxVisiblePeekRows {
+			if i > 0 {
+				viewportH += peekRowGap
+			}
+			viewportH += rh
+		}
+	}
+	return contentH, viewportH
 }
 
 func (s widgetSnapshot) activeOverlayMode(hoverPeek bool) overlayMode {
