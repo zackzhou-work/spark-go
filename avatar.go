@@ -38,8 +38,11 @@ type prop struct {
 	ring, fill, ink ui.Color
 	// sep, when set, is the ground the character stands on, stroked around its body before
 	// the body is filled. Only the outer half of that stroke survives, so it cuts the
-	// character out of whatever is stacked behind it. Empty draws no separator
-	sep ui.Color
+	// character out of whatever is stacked behind it. Empty draws no separator. sepScale
+	// overrides sepRatio when positive; shadow paints an offset halo behind the separator.
+	sep      ui.Color
+	sepScale float32
+	shadow   ui.Color
 }
 
 // projectLook picks the expression by priority: needs you > working > to read > caught up.
@@ -263,7 +266,7 @@ func (a *app) projectAvatar(c *ui.Context, project string, bucket todayBucket, m
 		}
 		a.hero.syncFlightTarget(c, project, bucket, m, p, ground)
 	}
-	wx, wy, _ := c.Root().PointerPosition()
+	wx, wy, over := c.Root().PointerPosition()
 	still := c.Preferences().ReduceMotion
 	darkGround := c.Theme().Dark
 	seed := projectSeed(project)
@@ -277,7 +280,25 @@ func (a *app) projectAvatar(c *ui.Context, project string, bucket todayBucket, m
 			}
 		}
 		shown, morphing := a.moods.eval(project, pt.Now(), m, still)
-		paintProjectAvatarFrame(pt, r, wx-r.X, wy-r.Y, true, ch, seed, shown, morphing, p, size, darkGround, still)
+		paintProjectAvatarFrame(pt, r, wx-r.X, wy-r.Y, over, ch, seed, shown, morphing, p, size, darkGround, still)
+	})
+}
+
+// trackedAvatar draws a character with persistent mood morph tracking on the given tracker
+// and label, sharing the animation pipeline of projectAvatar.
+func trackedAvatar(c *ui.Context, tracker *moodTracker, key, label string, ch character, seed uint32, m mood, p prop, size float32, followPointer bool) ui.Element {
+	box := ui.Box(c).Size(size, size).Label(label)
+	var wx, wy float32
+	var over bool
+	if followPointer {
+		wx, wy, over = c.Root().PointerPosition()
+	}
+	still := c.Preferences().ReduceMotion
+	darkGround := c.Theme().Dark
+
+	return box.Draw(func(pt *ui.Painter, r ui.Rect) {
+		shown, morphing := tracker.eval(key, pt.Now(), m, still)
+		paintProjectAvatarFrame(pt, r, wx-r.X, wy-r.Y, over, ch, seed, shown, morphing, p, size, darkGround, still)
 	})
 }
 
@@ -295,12 +316,12 @@ func avatarOf(c *ui.Context, ch character, seed uint32, m mood, p prop, size flo
 		}
 		shown[i] = box.AnimateWith(i, target, faceShift, ui.EaseInOut)
 	}
-	wx, wy, _ := c.Root().PointerPosition()
+	wx, wy, over := c.Root().PointerPosition()
 	still := c.Preferences().ReduceMotion
 	darkGround := c.Theme().Dark
 
 	return box.Draw(func(pt *ui.Painter, r ui.Rect) {
-		paintProjectAvatarFrame(pt, r, wx-r.X, wy-r.Y, true, ch, seed, shown, false, p, size, darkGround, still)
+		paintProjectAvatarFrame(pt, r, wx-r.X, wy-r.Y, over, ch, seed, shown, false, p, size, darkGround, still)
 	})
 }
 
@@ -1162,11 +1183,28 @@ func paintAvatar(pt *ui.Painter, r ui.Rect, ch character, p pose, pr prop) {
 	body.pivot, body.sx, body.sy = 0, (1+p.breath)*squeeze, 1-p.breath
 	body.turn = turn
 	body.addBody(b)
+	strokeScale := float32(sepRatio)
+	if pr.sepScale > 0 {
+		strokeScale = pr.sepScale
+	}
+	if pr.shadow.A > 0 {
+		// Concentric strokes around the body contour approximate a soft all-around halo
+		// shadow across all 8 shapes without leaving a hard single-edge crescent.
+		drop := newShape(cx, cy+0.6*u, u, b.rotate+p.gaze.lean())
+		drop.pivot, drop.sx, drop.sy = body.pivot, body.sx, body.sy
+		drop.turn = body.turn
+		drop.addBody(b)
+		weights := [5]float32{0.34, 0.25, 0.17, 0.10, 0.05}
+		for i := len(weights) - 1; i >= 0; i-- {
+			extra := float32(i+1) * 1.6 * u
+			pt.StrokePath(&drop.path, strokeScale*r.W+2*extra, pr.shadow.Alpha(weights[i]))
+		}
+	}
 	// The separator is stroked first so the fill covers its inner half: what is left is a
-	// band of sepRatio/2 around the body, which cuts it out of the character behind it.
+	// band of strokeScale/2 around the body, which cuts it out of the character behind it.
 	// Characters paint left to right, so the right-hand one is the one that cuts
 	if pr.sep.A > 0 {
-		pt.StrokePath(&body.path, sepRatio*r.W, pr.sep)
+		pt.StrokePath(&body.path, strokeScale*r.W, pr.sep)
 	}
 	pt.FillPath(&body.path, ch.color())
 

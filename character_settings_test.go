@@ -265,3 +265,53 @@ func mapsEqual(a, b map[string]any) bool {
 	}
 	return true
 }
+
+func TestWidgetCharacterDefaultsAndRoundTrip(t *testing.T) {
+	var empty characterSettings
+	wantDef := character{hue: colourIndex("yellow"), shape: bodyIndex("square")}
+	if got := empty.widgetCharacter(); got != wantDef {
+		t.Fatalf("default widget character = %v, want %v", got, wantDef)
+	}
+
+	path := filepath.Join(t.TempDir(), "characters.json")
+	custom := character{hue: colourIndex("pink"), shape: bodyIndex("cloud")}
+	s := empty.with("spark-go", character{hue: colourIndex("blue"), shape: bodyIndex("star")}).withWidget(custom)
+	if err := saveCharacterSettings(path, s); err != nil {
+		t.Fatalf("save failed: %v", err)
+	}
+
+	back, err := readCharacterSettings(path)
+	if err != nil {
+		t.Fatalf("read failed: %v", err)
+	}
+	if got := back.widgetCharacter(); got != custom {
+		t.Fatalf("widget character = %v, want %v", got, custom)
+	}
+	if _, ok := back.character("spark-go"); !ok {
+		t.Fatal("saving widget character should preserve project choices")
+	}
+
+	// Saving a project character later must preserve the widget character.
+	s2 := back.with("other", character{hue: colourIndex("green"), shape: bodyIndex("circle")})
+	if got := s2.widgetCharacter(); got != custom {
+		t.Fatalf("with() dropped widget character: got %v, want %v", got, custom)
+	}
+}
+
+func TestUnknownWidgetChoiceFallsBackToDefault(t *testing.T) {
+	path := writeCharactersFile(t, `{
+		"version": 1,
+		"widget": {"shape": "hexagon", "color": "yellow"},
+		"projects": {"spark-go": {"shape": "cloud", "color": "pink"}}
+	}`)
+	settings, err := readCharacterSettings(path)
+	if err != nil {
+		t.Fatalf("unknown widget choice should not fail file: %v", err)
+	}
+	if got := settings.widgetCharacter(); got != defaultWidgetCharacter() {
+		t.Fatalf("unknown widget choice = %v, want default %v", got, defaultWidgetCharacter())
+	}
+	if _, ok := settings.character("spark-go"); !ok {
+		t.Fatal("valid project choice should survive")
+	}
+}

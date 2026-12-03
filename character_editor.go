@@ -81,11 +81,12 @@ func fitEditor(room float32) editorMetrics {
 	return editorFull
 }
 
-// characterDraft is what the editor is showing: the project it was opened on, the character
-// picked so far, and where each transition started. Saves never read it after the write
-// begins; the project and the character are captured first
+// characterDraft is what the editor is showing: the project (or floating widget) it was
+// opened on, the character picked so far, and where each transition started. Saves never read
+// it after the write begins; the target and the character are captured first
 type characterDraft struct {
 	project string
+	widget  bool
 	choice  character
 	// shapeFrom, faceFrom and shapeStarted are what showed when the shape last changed, so a
 	// second choice carries on from there rather than jumping back to the last target
@@ -181,12 +182,29 @@ func (a *app) character(project string) character {
 	return characterOf(projectSeed(project))
 }
 
+func (a *app) widgetCharacter() character {
+	return a.characters.widgetCharacter()
+}
+
 // openCharacterEditor starts a draft from the project's character as it stands, which may be
 // one the automatic assignment chose
 func (a *app) openCharacterEditor(project string) {
 	ch := a.character(project)
 	a.editor = &characterDraft{
 		project:    project,
+		choice:     ch,
+		shapeFrom:  contours[ch.shape],
+		faceFrom:   bodies[ch.shape].faceY,
+		colourFrom: ch.color(),
+		lineFrom:   faceInk(ch.color()),
+	}
+}
+
+// openWidgetCharacterEditor opens the character editor for the floating Master Bot.
+func (a *app) openWidgetCharacterEditor() {
+	ch := a.widgetCharacter()
+	a.editor = &characterDraft{
+		widget:     true,
 		choice:     ch,
 		shapeFrom:  contours[ch.shape],
 		faceFrom:   bodies[ch.shape].faceY,
@@ -233,21 +251,31 @@ func (a *app) saveCharacterEditor() {
 		// has, and guessing at the rest of it would lose the rest
 		return
 	}
-	project, path, next := d.project, a.charactersAt, a.characters.with(d.project, d.choice)
+	project, isWidget, path := d.project, d.widget, a.charactersAt
+	next := a.characters.with(d.project, d.choice)
+	if isWidget {
+		next = a.characters.withWidget(d.choice)
+	}
 	d.saving, d.err = true, ""
+	matchesDraft := func(e *characterDraft) bool {
+		return e != nil && e.widget == isWidget && e.project == project
+	}
 	// The result lands on the UI thread: the window's update, or in place in a test, which has
 	// no window to come back through
 	done := func(err error) {
 		if err != nil {
-			if e := a.editor; e != nil && e.project == project {
-				e.saving, e.err = false, "Couldn't save: "+err.Error()
+			if matchesDraft(a.editor) {
+				a.editor.saving, a.editor.err = false, "Couldn't save: "+err.Error()
 			}
 			return
 		}
 		a.characters = next
 		a.savedAt = time.Now()
-		if e := a.editor; e != nil && e.project == project {
+		if matchesDraft(a.editor) {
 			a.closeCharacterEditor()
+		}
+		if isWidget {
+			a.invalidateWidget()
 		}
 	}
 	if a.win == nil {
@@ -323,8 +351,13 @@ func (a *app) characterEditor(c *ui.Context, p palette, progress float32) {
 			panel.Bind(&a.editorPanel)
 		}
 
-		ui.Row(c).Padding(editorHeadPad, 24, 0, 24).Gap(8).Children(func() {
-			ui.Text(c, "Custom character").Grow(1).FontSize(16).FontWeight(620).LetterSpacing(-0.4).TextColor(p.strong)
+		ui.Row(c).Padding(editorHeadPad, 24, 0, 24).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Column(c).Grow(1).Gap(2).Children(func() {
+				ui.Text(c, "Custom character").FontSize(16).FontWeight(620).LetterSpacing(-0.4).TextColor(p.strong)
+				if d.widget {
+					ui.Text(c, "Floating widget").FontSize(11).TextColor(p.sec)
+				}
+			})
 			close := ui.ButtonBase(c).Size(editorClose, editorClose).Radius(editorClose / 2).Label("Close").Disabled(d.saving || !interactive)
 			close.Background(animatedStateColor(close, "close", ui.Transparent, p.fill, p.fillPress, interactive && !d.saving))
 			if interactive {

@@ -90,15 +90,19 @@ func main() {
 	}
 	noticesAt := noticesPath(home)
 	notices := loadNoticeSettings(noticesAt)
+	widgetAt := widgetSettingsPath(home)
+	widgetCfg := loadWidgetSettings(widgetAt)
 	a := &app{
-		scanner:       scanner,
-		pinned:        true,
-		groups:        scanner.ScanAll(),
-		characters:    characters,
-		charactersErr: charactersErr,
-		charactersAt:  charactersAt,
-		notices:       notices,
-		noticesAt:     noticesAt,
+		scanner:          scanner,
+		pinned:           true,
+		groups:           scanner.ScanAll(),
+		characters:       characters,
+		charactersErr:    charactersErr,
+		charactersAt:     charactersAt,
+		notices:          notices,
+		noticesAt:        noticesAt,
+		widgetSettings:   widgetCfg,
+		widgetSettingsAt: widgetAt,
 	}
 	// The state the window starts with is also the watcher's baseline, so the two cannot
 	// disagree about what has already been published
@@ -111,6 +115,7 @@ func main() {
 			Height:    640,
 			MinWidth:  minWidth,
 			MinHeight: 300,
+			Hidden:    widgetCfg.Collapsed,
 			StateKey:  "main",
 			// Traffic light offset from the window's top-left: x lines up with the title
 			// bar's left inset, y puts the three buttons on the same centre line as the pin
@@ -127,8 +132,83 @@ func main() {
 			win.SetSize(minWidth, h)
 		}
 
+		defPos := defaultWidgetPosition(mygo.Screen.PrimaryDisplay().WorkArea, widgetWinSize, widgetWinSize)
+		if widgetCfg.HasPosition {
+			saved := mygo.Point{X: widgetCfg.X, Y: widgetCfg.Y}
+			dragBounds := widgetDragBounds(mygo.Screen.DisplayNearestPoint(saved))
+			defPos = clampWindowPosition(saved, dragBounds, widgetWinSize, widgetWinSize)
+		}
+		widgetWin := mygo.NewWindow(mygo.WindowOptions{
+			Title:         "Spark Widget",
+			Width:         widgetWinSize,
+			Height:        widgetWinSize,
+			X:             defPos.X,
+			Y:             defPos.Y,
+			Hidden:        true,
+			Frameless:     true,
+			DisableResize: true,
+			DisableShadow: true,
+			AlwaysOnTop:   true,
+			Transparent:   true,
+			Content:       ui.View(a.widgetView),
+		})
+		configureFloatingWidgetWindow(widgetWin)
+		if w, h := widgetWin.Size(); w != widgetWinSize || h != widgetWinSize {
+			widgetWin.SetSize(widgetWinSize, widgetWinSize)
+		}
+		widgetWin.SetVisibleOnAllWorkspaces(true)
+		a.widgetWin = widgetWin
+
+		overlayWin := mygo.NewWindow(mygo.WindowOptions{
+			Title:         "Spark Overlay",
+			Width:         peekCardWidth + 2*overlayShadowPad,
+			Height:        220,
+			Hidden:        true,
+			Frameless:     true,
+			DisableResize: true,
+			DisableShadow: true,
+			AlwaysOnTop:   true,
+			Transparent:   true,
+			Content:       ui.View(a.overlayView),
+		})
+		overlayWin.SetVisibleOnAllWorkspaces(true)
+		a.overlayWin = overlayWin
+
+		mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
+			a.quitting = true
+			a.stopHoverWatcher()
+		})
+		win.OnClose(func(e *mygo.CloseEvent) {
+			if !a.quitting {
+				e.PreventDefault()
+				a.collapseToWidget()
+			}
+		})
+		widgetWin.OnClose(func(e *mygo.CloseEvent) {
+			if !a.quitting {
+				e.PreventDefault()
+			}
+		})
+		overlayWin.OnClose(func(e *mygo.CloseEvent) {
+			if !a.quitting {
+				e.PreventDefault()
+			}
+		})
+		mygo.App.OnActivate(func(bool) {
+			if a.widgetMode {
+				a.expandFromWidget()
+			}
+		})
+
+		if widgetCfg.Collapsed {
+			a.enterWidgetModeOnStartup()
+		}
+
 		var closed atomic.Bool
-		win.OnClosed(func() { closed.Store(true) })
+		win.OnClosed(func() {
+			closed.Store(true)
+			a.stopHoverWatcher()
+		})
 		last := a.groups
 		lastSide := side
 		// The "minutes ago" labels don't refresh on file changes, so rebuild the view once a
@@ -138,7 +218,9 @@ func main() {
 				if closed.Load() {
 					return
 				}
-				win.Update(func() {})
+				win.Update(func() {
+					a.syncWidget()
+				})
 			}
 		}()
 		monitor.Watch(scanner, func(groups []monitor.ProjectGroup) bool {
@@ -157,13 +239,16 @@ func main() {
 			win.Update(func() {
 				a.groups = groups
 				a.applySideState(side)
+				a.syncWidget()
 			})
 			return true
 		})
 	})
 	if err := mygo.App.Run(); err != nil {
 		a.noticeSave.wait()
+		a.widgetSave.wait()
 		log.Fatal(err)
 	}
 	a.noticeSave.wait()
+	a.widgetSave.wait()
 }

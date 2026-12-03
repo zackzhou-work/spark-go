@@ -19,11 +19,24 @@ type characterChoice struct {
 	Color string `json:"color"`
 }
 
-// characterSettings is the characters saved per project. Projects are grouped by name, so two
-// checkouts of one name share a character
+// characterSettings is the characters saved per project and for the floating widget.
+// Projects are grouped by name, so two checkouts of one name share a character
 type characterSettings struct {
 	Version  int                        `json:"version"`
+	Widget   *characterChoice           `json:"widget,omitempty"`
 	Projects map[string]characterChoice `json:"projects"`
+}
+
+func defaultWidgetCharacter() character {
+	return character{hue: colourIndex("yellow"), shape: bodyIndex("square")}
+}
+
+func resolveChoice(choice characterChoice) (character, bool) {
+	shape, colour := bodyIndex(choice.Shape), colourIndex(choice.Color)
+	if shape < 0 || colour < 0 {
+		return character{}, false
+	}
+	return character{hue: colour, shape: shape}, true
 }
 
 func charactersPath(home string) string {
@@ -37,11 +50,18 @@ func (s characterSettings) character(project string) (character, bool) {
 	if !ok {
 		return character{}, false
 	}
-	shape, colour := bodyIndex(choice.Shape), colourIndex(choice.Color)
-	if shape < 0 || colour < 0 {
-		return character{}, false
+	return resolveChoice(choice)
+}
+
+// widgetCharacter resolves the saved floating widget character, falling back to the default
+// yellow square when unset or invalid.
+func (s characterSettings) widgetCharacter() character {
+	if s.Widget != nil {
+		if ch, ok := resolveChoice(*s.Widget); ok {
+			return ch
+		}
 	}
-	return character{hue: colour, shape: shape}, true
+	return defaultWidgetCharacter()
 }
 
 // with returns a copy of s saving ch for project, so what the app holds stays what is on disk
@@ -52,7 +72,22 @@ func (s characterSettings) with(project string, ch character) characterSettings 
 		projects[name] = choice
 	}
 	projects[project] = characterChoice{Shape: bodyID(ch.shape), Color: colourID(ch.hue)}
-	return characterSettings{Version: charactersVersion, Projects: projects}
+	var widget *characterChoice
+	if s.Widget != nil {
+		c := *s.Widget
+		widget = &c
+	}
+	return characterSettings{Version: charactersVersion, Widget: widget, Projects: projects}
+}
+
+// withWidget returns a copy of s saving ch as the floating widget character.
+func (s characterSettings) withWidget(ch character) characterSettings {
+	projects := make(map[string]characterChoice, len(s.Projects))
+	for name, choice := range s.Projects {
+		projects[name] = choice
+	}
+	choice := characterChoice{Shape: bodyID(ch.shape), Color: colourID(ch.hue)}
+	return characterSettings{Version: charactersVersion, Widget: &choice, Projects: projects}
 }
 
 // readCharacterSettings loads the saved characters. A missing file is no choices; anything
@@ -80,8 +115,14 @@ func parseCharacterSettings(data []byte) (characterSettings, error) {
 		return characterSettings{}, fmt.Errorf("characters file version %d, want %d", file.Version, charactersVersion)
 	}
 	settings := characterSettings{Version: file.Version, Projects: make(map[string]characterChoice, len(file.Projects))}
+	if file.Widget != nil {
+		if _, ok := resolveChoice(*file.Widget); ok {
+			w := *file.Widget
+			settings.Widget = &w
+		}
+	}
 	for project, choice := range file.Projects {
-		if bodyIndex(choice.Shape) < 0 || colourIndex(choice.Color) < 0 {
+		if _, ok := resolveChoice(choice); !ok {
 			continue
 		}
 		settings.Projects[project] = choice

@@ -28,12 +28,15 @@ var (
 	chevronLeftSVG []byte
 	//go:embed icons/close.svg
 	closeSVG []byte
+	//go:embed icons/widget-collapse.svg
+	widgetCollapseSVG []byte
 
-	pinFilledIcon   = ui.MustParseSVG(pinFilledSVG)
-	pinOutlineIcon  = ui.MustParseSVG(pinOutlineSVG)
-	resizeGripIcon  = ui.MustParseSVG(resizeGripSVG)
-	chevronLeftIcon = ui.MustParseSVG(chevronLeftSVG)
-	closeIcon       = ui.MustParseSVG(closeSVG)
+	pinFilledIcon      = ui.MustParseSVG(pinFilledSVG)
+	pinOutlineIcon     = ui.MustParseSVG(pinOutlineSVG)
+	resizeGripIcon     = ui.MustParseSVG(resizeGripSVG)
+	chevronLeftIcon    = ui.MustParseSVG(chevronLeftSVG)
+	closeIcon          = ui.MustParseSVG(closeSVG)
+	widgetCollapseIcon = ui.MustParseSVG(widgetCollapseSVG)
 )
 
 // palette is a monochrome interface where colour comes only from the characters; the
@@ -191,9 +194,32 @@ type app struct {
 	editorPreview  ui.Handle
 
 	moods       moodTracker
+	widgetMoods moodTracker
 	hero        heroCoordinator
 	lastProject string
 	lastEditor  *characterDraft
+
+	widgetWin          *mygo.Window
+	overlayWin         *mygo.Window
+	widgetMode         bool
+	quitting           bool
+	widgetSettings     widgetSettings
+	widgetSettingsAt   string
+	widgetSave         widgetWriter
+	widgetHoverPeek    bool
+	widgetDragging     bool
+	dragStartCursor    mygo.Point
+	dragStartPos       mygo.Point
+	dragLastPos        mygo.Point
+	dragBounds         mygo.Rectangle
+	dragStartLocalX    float32
+	dragStartLocalY    float32
+	dragMoved          bool
+	bubbleDismissed    map[string]time.Time
+	overlayPlacedAbove bool
+	overlayTailRight   float32
+	hoverStop          chan struct{}
+	onCollapse         func()
 }
 
 func (a *app) view(c *ui.Context) {
@@ -205,9 +231,9 @@ func (a *app) view(c *ui.Context) {
 	w, _ := c.Size()
 	l := layoutFor(w)
 	a.cast = castCharacters(a.groups, a.characters)
-	// The editor belongs to the project page it was opened from: if that project goes away
-	// there is nothing left for its draft to be about
-	if d := a.editor; d != nil {
+	// The editor belongs to the project page it was opened from (unless editing the floating
+	// widget): if that project goes away there is nothing left for its draft to be about
+	if d := a.editor; d != nil && !d.widget {
 		if g, ok := a.openProject(); !ok || g.ProjectName != d.project {
 			a.closeCharacterEditor()
 		}
@@ -327,7 +353,10 @@ func (a *app) titleBar(c *ui.Context, p palette, l layout) {
 				a.tabs(c, p, l)
 			}
 		})
-		a.pinButton(c, p, 28, pin)
+		ui.Row(c).Gap(2).AlignItems(ui.Center).Children(func() {
+			a.collapseButton(c, p, 28, pin)
+			a.pinButton(c, p, 28, pin)
+		})
 	})
 }
 
@@ -359,6 +388,16 @@ func (a *app) tabs(c *ui.Context, p palette, l layout) {
 				ui.Text(c, label).FontSize(size).FontWeight(510)
 			})
 		}
+	})
+}
+
+func (a *app) collapseButton(c *ui.Context, p palette, size, icon float32) {
+	btn := ui.Box(c).Size(size, size).Center().Radius(size / 2).Cursor(ui.CursorPointer).
+		Label("Collapse to widget").Tooltip("Collapse to widget")
+	btn.Background(animatedStateColor(btn, "collapse-widget", ui.Transparent, p.fill, p.fillPress, true))
+	btn.OnClick(func() { a.collapseToWidget() })
+	btn.Children(func() {
+		ui.Icon(c, widgetCollapseIcon).Size(icon, icon).TextColor(p.sec)
 	})
 }
 
@@ -775,6 +814,14 @@ func (a *app) isSnoozed(s monitor.SessionItem) bool {
 	return ok && at.Equal(s.ActivityAt)
 }
 
+func (a *app) snoozeSession(s monitor.SessionItem) {
+	if a.snoozed == nil {
+		a.snoozed = map[string]time.Time{}
+	}
+	a.snoozed[sessionKey(s)] = s.ActivityAt
+	a.syncWidget()
+}
+
 // waitingCard singles out a stuck session: what it's waiting for, how long, and buttons to
 // go handle it or put it off
 func (a *app) waitingCard(c *ui.Context, p palette, s monitor.SessionItem, now time.Time) {
@@ -801,10 +848,7 @@ func (a *app) waitingCard(c *ui.Context, p palette, s monitor.SessionItem, now t
 				pillButton(c, p, answerLabel(s), true, 36, 14).OnClick(func() { jumpToSession(c, s) })
 			}
 			pillButton(c, p, "Later", false, 36, 14).OnClick(func() {
-				if a.snoozed == nil {
-					a.snoozed = map[string]time.Time{}
-				}
-				a.snoozed[sessionKey(s)] = s.ActivityAt
+				a.snoozeSession(s)
 			})
 		})
 	})
