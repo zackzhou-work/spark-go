@@ -19,7 +19,9 @@ func (a *app) currentPalette(c *ui.Context) palette {
 }
 
 func (a *app) widgetSnapshot() widgetSnapshot {
-	return buildWidgetSnapshot(a.groups, a.snoozed)
+	snap := buildWidgetSnapshot(a.groups, a.snoozed)
+	a.widgetHasAlerts = len(snap.visibleAlerts) > 0
+	return snap
 }
 
 func (a *app) invalidateWidget() {
@@ -653,7 +655,7 @@ func (a *app) primaryBubbleView(c *ui.Context, p palette, alert widgetAlert, wid
 			Shadow(0, 4, 14, 0, shadowCol).Padding(12).Gap(10)
 		cardBox.Children(func() {
 			ui.Row(c).Height(34).FillWidth().Gap(10).AlignItems(ui.Center).Children(func() {
-				a.avatar(c, alert.project, moodNeedsYou, dressed(prop{glyph: alert.glyph}, p, p.bg), 30)
+				a.staticAvatar(c, alert.project, moodNeedsYou, dressed(prop{glyph: alert.glyph}, p, p.bg), 30)
 				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
 					ui.Text(c, alert.project).SingleLine().FontSize(13).FontWeight(600).TextColor(p.strong)
 					ui.Text(c, waitSubtitle(s)).SingleLine().FontSize(11).TextColor(p.sec)
@@ -714,7 +716,7 @@ func (a *app) secondaryBubbleView(c *ui.Context, p palette, alert widgetAlert, w
 	s := alert.session
 	ui.Row(c).Width(float32(width)).Height(secondaryBubbleHeight).Radius(15).Border(1, p.edge).Background(p.bg).
 		Shadow(0, 4, 12, 0, shadowCol).Padding(0, 12).Gap(10).AlignItems(ui.Center).Children(func() {
-		a.avatar(c, alert.project, moodNeedsYou, dressed(prop{glyph: alert.glyph}, p, p.bg), 26)
+		a.staticAvatar(c, alert.project, moodNeedsYou, dressed(prop{glyph: alert.glyph}, p, p.bg), 26)
 		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
 			ui.Text(c, alert.project).SingleLine().FontSize(13).FontWeight(590).TextColor(p.strong)
 			ui.Text(c, waitSubtitle(s)).SingleLine().FontSize(11).TextColor(p.sec)
@@ -1029,7 +1031,8 @@ func (a *app) startHoverWatcher() {
 	overlay := a.overlayWin
 
 	go func() {
-		ticker := time.NewTicker(widgetHoverPollEvery)
+		interval := widgetHoverIdlePollEvery
+		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
 
 		var insideSince, outsideSince time.Time
@@ -1047,12 +1050,16 @@ func (a *app) startHoverWatcher() {
 						return
 					default:
 					}
-					if !a.widgetMode || a.widgetDragging || len(a.widgetSnapshot().visibleAlerts) > 0 {
+					if !a.widgetMode || a.widgetDragging || a.widgetHasAlerts {
 						hovering = false
 						peekOpen = false
 						a.widgetHoverPeek = false
 						insideSince = time.Time{}
 						outsideSince = time.Time{}
+						if interval != widgetHoverIdlePollEvery {
+							interval = widgetHoverIdlePollEvery
+							ticker.Reset(interval)
+						}
 						return
 					}
 					peekOpen = a.widgetHoverPeek
@@ -1084,6 +1091,14 @@ func (a *app) startHoverWatcher() {
 							a.widgetHoverPeek = false
 							a.syncOverlay()
 						}
+					}
+					want := widgetHoverIdlePollEvery
+					if hovering || peekOpen {
+						want = widgetHoverPollEvery
+					}
+					if want != interval {
+						interval = want
+						ticker.Reset(interval)
 					}
 				})
 			}

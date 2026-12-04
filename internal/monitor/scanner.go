@@ -93,6 +93,46 @@ type Scanner struct {
 	antigravitySnap       antigravitySnapshot
 	antigravityCache      map[string]antigravityTranscriptCacheEntry
 	antigravityAssumeLive bool
+
+	claudeSessionCache    map[string]claudeSessionCached
+	claudeTranscriptCache map[string]claudeTranscriptCached
+	codexRolloutCache     map[string]codexRolloutCached
+	codexNamesStamp       fileStamp
+	codexNamesCache       map[string]string
+	codexUnreadStamp      fileStamp
+	codexUnreadCache      map[string]bool
+	piReceiptCache        map[string]piReceiptCached
+
+	lastClaude      []discovered
+	lastCodex       []discovered
+	lastPi          []discovered
+	lastCursor      []discovered
+	lastAntigravity []discovered
+	hasScanned      sourceMask
+}
+
+type claudeSessionCached struct {
+	stamp fileStamp
+	data  rawSessionJSON
+	ok    bool
+}
+
+type claudeTranscriptCached struct {
+	stamp    fileStamp
+	activity TranscriptActivity
+	ok       bool
+}
+
+type codexRolloutCached struct {
+	stamp   fileStamp
+	rollout CodexRollout
+	ok      bool
+}
+
+type piReceiptCached struct {
+	stamp   fileStamp
+	receipt PiReceipt
+	ok      bool
 }
 
 func NewScanner() *Scanner {
@@ -139,7 +179,12 @@ func (s *Scanner) WatchDirs() []string {
 // liveProcesses attributes each live claude core process to its host session ID through
 // the process environment
 func (s *Scanner) liveProcesses() map[string]LiveProcess {
-	procs := listProcesses()
+	var procs procSnapshot
+	return s.liveProcessesWithProcs(&procs)
+}
+
+func (s *Scanner) liveProcessesWithProcs(snapshot *procSnapshot) map[string]LiveProcess {
+	procs := snapshot.all()
 	hasChildren := make(map[int]bool, len(procs))
 	for _, p := range procs {
 		hasChildren[p.ppid] = true
@@ -224,25 +269,34 @@ type discovered struct {
 
 // scanClaude scans every unarchived Claude Desktop session
 func (s *Scanner) scanClaude() []discovered {
-	live := s.liveProcesses()
+	var procs procSnapshot
+	return s.scanClaudeWithProcs(time.Now(), &procs)
+}
+
+func (s *Scanner) scanClaudeWithProcs(now time.Time, procs *procSnapshot) []discovered {
 	if _, err := os.Stat(s.SessionsDir); err != nil {
+		clear(s.claudeSessionCache)
+		clear(s.claudeTranscriptCache)
 		return nil
 	}
+	live := s.liveProcessesWithProcs(procs)
 
-	now := time.Now()
 	nowMs := now.UnixMilli()
 	var found []discovered
+	seenSessions := map[string]struct{}{}
+	seenTranscripts := map[string]struct{}{}
 
 	_ = filepath.WalkDir(s.SessionsDir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || filepath.Ext(path) != ".json" {
 			return nil
 		}
-		content, err := os.ReadFile(path)
+		info, err := d.Info()
 		if err != nil {
 			return nil
 		}
-		var data rawSessionJSON
-		if json.Unmarshal(content, &data) != nil || data.IsArchived {
+		seenSessions[path] = struct{}{}
+		data, ok := s.readClaudeSessionCached(path, stampFromInfo(info))
+		if !ok || data.IsArchived {
 			return nil
 		}
 
@@ -270,8 +324,9 @@ func (s *Scanner) scanClaude() []discovered {
 				if h, ok := ReadHookSignal(s.HooksDir, cli); ok {
 					hook = &h
 				}
-				if path := LocateTranscript(s.ProjectsRoot, cli, data.Cwd, data.WorktreePath, originCwd); path != "" {
-					if a, ok := ReadActivity(path); ok {
+				if tpath := LocateTranscript(s.ProjectsRoot, cli, data.Cwd, data.WorktreePath, originCwd); tpath != "" {
+					seenTranscripts[tpath] = struct{}{}
+					if a, ok := s.readClaudeActivityCached(tpath); ok {
 						activity = &a
 					}
 				}
@@ -300,24 +355,96 @@ func (s *Scanner) scanClaude() []discovered {
 		return nil
 	})
 
+	for path := range s.claudeSessionCache {
+		if _, ok := seenSessions[path]; !ok {
+			delete(s.claudeSessionCache, path)
+		}
+	}
+	for path := range s.claudeTranscriptCache {
+		if _, ok := seenTranscripts[path]; !ok {
+			delete(s.claudeTranscriptCache, path)
+		}
+	}
 	return found
 }
 
-// ScanAll merges the Claude, Codex, pi and Cursor sides into one list
+func (s *Scanner) readClaudeSessionCached(path string, stamp fileStamp) (rawSessionJSON, bool) {
+	if s.claudeSessionCache == nil {
+		s.claudeSessionCache = map[string]claudeSessionCached{}
+	}
+	if cached, ok := s.claudeSessionCache[path]; ok && cached.stamp == stamp {
+		return cached.data, cached.ok
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		delete(s.claudeSessionCache, path)
+		return rawSessionJSON{}, false
+	}
+	var data rawSessionJSON
+	ok := json.Unmarshal(content, &data) == nil
+	s.claudeSessionCache[path] = claudeSessionCached{stamp: stamp, data: data, ok: ok}
+	return data, ok
+}
+
+func (s *Scanner) readClaudeActivityCached(path string) (TranscriptActivity, bool) {
+	stamp := statFile(path)
+	if !stamp.exists {
+		delete(s.claudeTranscriptCache, path)
+		return TranscriptActivity{}, false
+	}
+	if s.claudeTranscriptCache == nil {
+		s.claudeTranscriptCache = map[string]claudeTranscriptCached{}
+	}
+	if cached, ok := s.claudeTranscriptCache[path]; ok && cached.stamp == stamp {
+		return cached.activity, cached.ok
+	}
+	activity, ok := ReadActivity(path)
+	s.claudeTranscriptCache[path] = claudeTranscriptCached{stamp: stamp, activity: activity, ok: ok}
+	return activity, ok
+}
+
+// ScanAll merges the Claude, Codex, pi, Cursor, and Antigravity sides into one list
 func (s *Scanner) ScanAll() []ProjectGroup {
 	return s.scanAll(time.Now())
 }
 
 // scanAll is ScanAll with the clock in hand, so the freshness rules can be tested
 func (s *Scanner) scanAll(now time.Time) []ProjectGroup {
-	found := s.scanClaude()
-	found = append(found, s.scanCodex(now)...)
-	found = append(found, s.scanPi(now)...)
-	found = append(found, s.scanCursor(now)...)
-	found = append(found, s.scanAntigravity(now)...)
-	// Only a scan notices the receipts left behind by pi processes that are gone
-	s.pruneReceipts(now)
-	s.pruneCursorEvents(now)
+	return s.scanSources(sourceAll, now)
+}
+
+// scanSources rescans only the sources in mask (plus any not yet scanned), sharing one OS
+// process snapshot across them and merging with cached results from untouched sources.
+func (s *Scanner) scanSources(mask sourceMask, now time.Time) []ProjectGroup {
+	mask |= sourceAll &^ s.hasScanned
+	var procs procSnapshot
+	if mask&sourceClaude != 0 {
+		s.lastClaude = s.scanClaudeWithProcs(now, &procs)
+	}
+	if mask&sourceCodex != 0 {
+		s.lastCodex = s.scanCodexWithProcs(now, &procs)
+	}
+	if mask&sourcePi != 0 {
+		s.lastPi = s.scanPiWithProcs(now, &procs)
+		// Only a scan notices the receipts left behind by pi processes that are gone
+		s.pruneReceipts(now)
+	}
+	if mask&sourceCursor != 0 {
+		s.lastCursor = s.scanCursor(now)
+		s.pruneCursorEvents(now)
+	}
+	if mask&sourceAntigravity != 0 {
+		s.lastAntigravity = s.scanAntigravityWithProcs(now, &procs)
+	}
+	s.hasScanned |= mask
+
+	total := len(s.lastClaude) + len(s.lastCodex) + len(s.lastPi) + len(s.lastCursor) + len(s.lastAntigravity)
+	found := make([]discovered, 0, total)
+	found = append(found, s.lastClaude...)
+	found = append(found, s.lastCodex...)
+	found = append(found, s.lastPi...)
+	found = append(found, s.lastCursor...)
+	found = append(found, s.lastAntigravity...)
 	return groupByProject(found)
 }
 

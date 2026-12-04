@@ -213,6 +213,7 @@ type app struct {
 	widgetSettingsAt   string
 	widgetSave         widgetWriter
 	widgetHoverPeek    bool
+	widgetHasAlerts    bool
 	overlayAnim        overlayReveal
 	widgetAnim         widgetReveal
 	transitionStop     chan struct{}

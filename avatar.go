@@ -258,6 +258,21 @@ func (a *app) avatar(c *ui.Context, project string, m mood, p prop, size float32
 	return a.projectAvatar(c, project, bucketNone, m, p, p.ring, size)
 }
 
+// staticAvatar draws a project's character at rest without scheduling animation frames or
+// pointer tracking, used by secondary overlay surfaces so only one window animates at a time.
+func (a *app) staticAvatar(c *ui.Context, project string, m mood, p prop, size float32) ui.Element {
+	box := ui.Box(c).Size(size, size).Label(project)
+	darkGround := c.Theme().Dark
+	seed := projectSeed(project)
+	ch := a.character(project)
+	var shown [moodCount]float32
+	shown[m] = 1
+
+	return box.Draw(func(pt *ui.Painter, r ui.Rect) {
+		paintProjectAvatarFrame(pt, r, 0, 0, false, ch, seed, shown, false, p, size, darkGround, true)
+	})
+}
+
 func (a *app) projectAvatar(c *ui.Context, project string, bucket todayBucket, m mood, p prop, ground ui.Color, size float32) ui.Element {
 	box := ui.Box(c).Size(size, size).Label(project)
 	if bucket != bucketNone {
@@ -329,17 +344,21 @@ func paintProjectAvatarFrame(pt *ui.Painter, r ui.Rect, px, py float32, trackPoi
 	pose := settle(shown)
 	pose.darkGround = darkGround
 	if !still {
-		idle(&pose, seed, pt.Now())
-		var share float32
-		if trackPointer {
-			// a pointer passing close turns the face toward it, easing out of the drift
-			share = pose.applyPointer(px-r.W/2, py-r.H/2, size)
+		active := moodAnimates(pose.mood)
+		if active {
+			idle(&pose, seed, pt.Now())
 		}
-		if morphing || share > 0 || pose.fastMotion || pose.blink < 0.99 {
-			// fast saccades, blinks, spins, mood shifts, and pointer tracking need display-synced frames;
-			// ambient dwell can sleep on the drift timer
+		if trackPointer {
+			// a pointer passing close turns the face toward it, easing out of the drift;
+			// pointer moves already trigger frames, so resting near an avatar needs no timer
+			pose.applyPointer(px-r.W/2, py-r.H/2, size)
+		}
+		switch {
+		case morphing || pose.orbitClip || pose.fastMotion || pose.blink < 0.99:
+			// Saccades, blinks, spins, and mood shifts stay display-synced; body and eyes
+			// draw via cached GPU textures so display-synced frames stay lightweight.
 			pt.AnimationFrame()
-		} else {
+		case active:
 			pt.After(frameFor(pose.mood))
 		}
 	}
@@ -608,14 +627,18 @@ func settle(shown [moodCount]float32) pose {
 	}
 }
 
-// frameFor is how often an expression's drift needs drawing. The two that have nothing to
-// report move so little that a third of the frames would be the same, and a window with a
-// few dozen characters in it should not pay to draw them
+// moodAnimates reports whether m needs continuous ambient animation while visible.
+// Resting moods (caught up, unknown, to read) stay at 0 FPS until state changes or hover.
+func moodAnimates(m mood) bool {
+	return m == moodWorking || m == moodNeedsYou
+}
+
+// frameFor is how often an active expression's ambient motion needs drawing.
 func frameFor(m mood) time.Duration {
-	if m == moodCaughtUp || m == moodUnknown {
-		return 3 * driftFrame
+	if m == moodWorking || m == moodNeedsYou {
+		return driftFrame
 	}
-	return driftFrame
+	return 3 * driftFrame
 }
 
 // avatarEpoch anchors working-state schedules so animations stay deterministic across calls and tests
@@ -1177,38 +1200,20 @@ func paintAvatar(pt *ui.Painter, r ui.Rect, ch character, p pose, pr prop) {
 	}
 
 	b := ch.body()
-	body := newShape(cx, cy, u, b.rotate+p.gaze.lean())
-	squeeze, turn := workingBodyTurn(p.gaze, p.orbitClip)
-	// Breathing keeps the body's volume: it widens by what it flattens
-	body.pivot, body.sx, body.sy = 0, (1+p.breath)*squeeze, 1-p.breath
-	body.turn = turn
-	body.addBody(b)
+	squeeze, _ := workingBodyTurn(p.gaze, p.orbitClip)
 	strokeScale := float32(sepRatio)
 	if pr.sepScale > 0 {
 		strokeScale = pr.sepScale
 	}
-	if pr.shadow.A > 0 {
-		// Concentric strokes around the body contour approximate a soft all-around halo
-		// shadow across all 8 shapes without leaving a hard single-edge crescent.
-		drop := newShape(cx, cy+0.6*u, u, b.rotate+p.gaze.lean())
-		drop.pivot, drop.sx, drop.sy = body.pivot, body.sx, body.sy
-		drop.turn = body.turn
-		drop.addBody(b)
-		weights := [5]float32{0.34, 0.25, 0.17, 0.10, 0.05}
-		for i := len(weights) - 1; i >= 0; i-- {
-			extra := float32(i+1) * 1.6 * u
-			pt.StrokePath(&drop.path, strokeScale*r.W+2*extra, pr.shadow.Alpha(weights[i]))
-		}
-	}
-	// The separator is stroked first so the fill covers its inner half: what is left is a
-	// band of strokeScale/2 around the body, which cuts it out of the character behind it.
-	// Characters paint left to right, so the right-hand one is the one that cuts
-	if pr.sep.A > 0 {
-		pt.StrokePath(&body.path, strokeScale*r.W, pr.sep)
-	}
-	pt.FillPath(&body.path, ch.color())
+	// Body, separator outline, and halo shadow are baked once per (shape, colour, prop) into
+	// a GPU texture so breath/squeeze animate via OpImage without per-frame CPU rasterization.
+	// TODO: restore per-frame p.gaze.lean() body/face tilt once mygo supports GPU rotation on OpImage.
+	sprite := getBodySprite(ch, pr.sep, strokeScale, pr.shadow)
+	halfW := spriteHalfDesign * u * (1 + p.breath) * squeeze
+	halfH := spriteHalfDesign * u * (1 - p.breath)
+	pt.Image(sprite, ui.Rect{X: cx - halfW, Y: cy - halfH, W: 2 * halfW, H: 2 * halfH}, ui.FillBox)
 
-	face := newShape(cx, cy+b.faceY*u, u, b.rotate+p.gaze.lean())
+	face := newShape(cx, cy+b.faceY*u, u, b.rotate)
 	face.sx = squeeze
 	paintFace(pt, face, p, faceLine(faceInk(ch.color())))
 
@@ -1290,14 +1295,24 @@ func paintFace(pt *ui.Painter, base *shape, p pose, line ui.Color) {
 		// A level stare and a flat mouth, for both what spark can't read and a project with
 		// nothing left to do: it doesn't pretend otherwise either way
 		dx, dy := faceOffset(p.gaze)
+		flat := layer(false)
+		upright := math.Abs(float64(flat.sin)) < 0.01
 		for _, e := range p.gaze.eyes(11.5, 5.5, 1.5) {
+			if upright && math.Abs(float64(e.tilt)) < 2 {
+				paintGPUPill(pt, flat, e.x, e.y+2.5, 5.5, 1.5, line)
+				continue
+			}
 			lid := layer(false).tilted(e.x, e.y, e.tilt)
 			lid.pill(e.x, e.y+2.5, 11, 3, 0)
 			pt.FillPath(&lid.path, line)
 		}
-		mouth := layer(false)
-		mouth.pill(dx, 6+dy, 9, 2.5, 0)
-		pt.FillPath(&mouth.path, line)
+		if upright {
+			paintGPUPill(pt, flat, dx, 6+dy, 4.5, 1.25, line)
+		} else {
+			mouth := layer(false)
+			mouth.pill(dx, 6+dy, 9, 2.5, 0)
+			pt.FillPath(&mouth.path, line)
+		}
 	}
 }
 
@@ -1492,6 +1507,11 @@ func paintEyes(pt *ui.Painter, s *shape, eyes [2]eyeOnFace, ox, oy, prx, pry flo
 }
 
 func paintEye(pt *ui.Painter, s *shape, e eyeOnFace, ox, oy, prx, pry float32) {
+	if math.Abs(float64(s.sin)) < 0.01 && math.Abs(float64(e.tilt)) < 6 {
+		paintGPUEllipse(pt, s, e.x, e.y, e.rx, e.ry, true)
+		paintGPUEllipse(pt, s, e.x+e.rx*ox, e.y+e.ry*oy, e.rx*prx, e.ry*pry, false)
+		return
+	}
 	white := s.tilted(e.x, e.y, e.tilt)
 	white.ellipse(e.x, e.y, e.rx, e.ry)
 	pt.FillPath(&white.path, eyeWhite)
@@ -1502,11 +1522,38 @@ func paintEye(pt *ui.Painter, s *shape, e eyeOnFace, ox, oy, prx, pry float32) {
 	pt.FillPath(&pupil.path, eyeInk)
 }
 
+// paintGPUEllipse scales a pre-baked unit circle via OpImage to render a true mathematical
+// ellipse on the GPU (avoiding both CPU path rasterization and OpFill's squircle corners).
+func paintGPUEllipse(pt *ui.Painter, s *shape, x, y, rx, ry float32, white bool) {
+	sx, sy := s.at(x, y)
+	hw := rx * s.sx * s.u * circleSpritePad
+	hh := ry * s.sy * s.u * circleSpritePad
+	if hw <= 0.1 || hh <= 0.1 {
+		return
+	}
+	pt.Image(eyeCircleSprite(white), ui.Rect{X: sx - hw, Y: sy - hh, W: 2 * hw, H: 2 * hh}, ui.FillBox)
+}
+
+// paintGPUPill draws an axis-aligned rounded pill through Painter.Fill (scene.OpFill).
+func paintGPUPill(pt *ui.Painter, s *shape, x, y, rx, ry float32, c ui.Color) {
+	sx, sy := s.at(x, y)
+	w := 2 * rx * s.sx * s.u
+	h := 2 * ry * s.sy * s.u
+	if w <= 0.1 || h <= 0.1 {
+		return
+	}
+	pt.Fill(ui.Rect{X: sx - w/2, Y: sy - h/2, W: w, H: h}, c, min(w, h)/2)
+}
+
 // paintBubble draws the white bubble at the upper right, tapering to a point at its lower
 // left toward the character
 func paintBubble(pt *ui.Painter, r ui.Rect, u float32, glyph string, shown, nudge float32) {
 	w, h := 28*u*shown, 26*u*shown
 	cx, cy := r.X+64*u, r.Y+(-1-3*nudge)*u
+	if shown >= 0.99 {
+		cx = float32(math.Round(float64(cx)))
+		cy = float32(math.Round(float64(cy)))
+	}
 	box := ui.Rect{X: cx - w/2, Y: cy - h/2, W: w, H: h}
 
 	pt.Shadow(box, h/2, 0, 4*u, 8*u, 0, eyeInk.Alpha(0.1*shown))

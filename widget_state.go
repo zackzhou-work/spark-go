@@ -17,10 +17,11 @@ const (
 	widgetShadowOverhang = widgetBotInset - widgetBotEdgeInset
 	widgetSeed           = uint32(0x53706172) // "Spar"
 
-	widgetHoverEnterDelay = 180 * time.Millisecond
-	widgetHoverExitDelay  = 80 * time.Millisecond
-	widgetHoverPollEvery  = 40 * time.Millisecond
-	widgetDragThreshold   = 4
+	widgetHoverEnterDelay    = 180 * time.Millisecond
+	widgetHoverExitDelay     = 80 * time.Millisecond
+	widgetHoverPollEvery     = 40 * time.Millisecond
+	widgetHoverIdlePollEvery = 120 * time.Millisecond
+	widgetDragThreshold      = 4
 
 	maxStackedBubbles    = 3
 	maxVisiblePeekRows   = 5

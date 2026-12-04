@@ -4,6 +4,7 @@ import (
 	"flag"
 	"log"
 	"os"
+	"path/filepath"
 	"reflect"
 	"sync/atomic"
 	"time"
@@ -59,6 +60,48 @@ func readSideStateFor(scanner *monitor.Scanner, home string) sideState {
 	return side
 }
 
+type sideStateStamp [9][2]int64
+
+type sideStateCache struct {
+	home  string
+	stamp sideStateStamp
+	side  sideState
+	valid bool
+}
+
+func (c *sideStateCache) readFor(scanner *monitor.Scanner) sideState {
+	stamp := statSideState(c.home)
+	if !c.valid || stamp != c.stamp {
+		c.side = readSideState(c.home)
+		c.stamp = stamp
+		c.valid = true
+	}
+	side := c.side
+	side.cursorReported = scanner.CursorReported()
+	return side
+}
+
+func statSideState(home string) sideStateStamp {
+	paths := [9]string{
+		filepath.Join(home, ".claude", "settings.json"),
+		monitor.CodexHooksPath(home),
+		monitor.PiExtensionPath(home),
+		monitor.PiReceiptDir(home),
+		monitor.CursorHooksPath(home),
+		monitor.CursorHelperPath(home),
+		monitor.CursorInstallPath(home),
+		monitor.CursorAppPath(),
+		monitor.CursorGlobalDBPath(home),
+	}
+	var out sideStateStamp
+	for i, p := range paths {
+		if info, err := os.Stat(p); err == nil {
+			out[i] = [2]int64{info.ModTime().UnixNano(), info.Size()}
+		}
+	}
+	return out
+}
+
 func main() {
 	// Cursor runs this executable as a hook. That path must not touch flags, the scanner or
 	// the app, so it comes first and returns
@@ -106,7 +149,8 @@ func main() {
 	}
 	// The state the window starts with is also the watcher's baseline, so the two cannot
 	// disagree about what has already been published
-	side := readSideStateFor(scanner, home)
+	sideCache := &sideStateCache{home: home}
+	side := sideCache.readFor(scanner)
 	a.applySideState(side)
 
 	mygo.App.WhenReady(func() {
@@ -217,7 +261,9 @@ func main() {
 		// The "minutes ago" labels don't refresh on file changes, so rebuild the view once a
 		// minute
 		go func() {
-			for range time.Tick(time.Minute) {
+			ticker := time.NewTicker(time.Minute)
+			defer ticker.Stop()
+			for range ticker.C {
 				if closed.Load() {
 					return
 				}
@@ -234,7 +280,7 @@ func main() {
 			// the scan goroutine rather than in the view, which rebuilds several times for one
 			// event. A hook or a receipt can arrive without changing any group, so both have to
 			// be compared, not just the groups
-			side := readSideStateFor(scanner, home)
+			side := sideCache.readFor(scanner)
 			if reflect.DeepEqual(groups, last) && side == lastSide {
 				return true
 			}

@@ -95,9 +95,12 @@ func (s *Scanner) antigravityShallowWatchDirs() []string {
 }
 
 type antigravitySnapshot struct {
-	summaries []antigravitySummary
-	readAt    time.Time
-	valid     bool
+	summaries  []antigravitySummary
+	readAt     time.Time
+	dbStamp    sqliteFileStamp
+	protoStamp fileStamp
+	fromDB     bool
+	valid      bool
 }
 
 type antigravityTranscriptCacheEntry struct {
@@ -138,6 +141,11 @@ type antigravitySummary struct {
 }
 
 func (s *Scanner) scanAntigravity(now time.Time) []discovered {
+	var procs procSnapshot
+	return s.scanAntigravityWithProcs(now, &procs)
+}
+
+func (s *Scanner) scanAntigravityWithProcs(now time.Time, procs *procSnapshot) []discovered {
 	summaries, ok := s.antigravitySummarySnapshot(now)
 	if !ok || len(summaries) == 0 {
 		return nil
@@ -160,14 +168,12 @@ func (s *Scanner) scanAntigravity(now time.Time) []discovered {
 
 	appLive := s.antigravityAssumeLive
 	if needLiveCheck && !appLive {
-		appLive = isAntigravityRunning()
+		appLive = procs.hasAntigravity()
 	}
 
-	seen := make(map[string]struct{}, len(filtered))
+	seenPaths := make(map[string]struct{}, len(filtered))
 	found := make([]discovered, 0, len(filtered))
 	for _, sum := range filtered {
-		seen[sum.ID] = struct{}{}
-
 		activityAt := sum.LastModified
 		if activityAt.IsZero() {
 			activityAt = sum.LastUserInput
@@ -180,7 +186,9 @@ func (s *Scanner) scanAntigravity(now time.Time) []discovered {
 		hasTranscriptWait := false
 		var transcriptReason WaitReason
 		if activeCandidate && s.AntigravityBrain != "" {
-			tx := s.readAntigravityTranscriptCached(AntigravityTranscriptPath(s.AntigravityBrain, sum.ID))
+			txPath := AntigravityTranscriptPath(s.AntigravityBrain, sum.ID)
+			seenPaths[txPath] = struct{}{}
+			tx := s.readAntigravityTranscriptCached(txPath)
 			if tx.activityAt.After(activityAt) {
 				activityAt = tx.activityAt
 			}
@@ -211,9 +219,9 @@ func (s *Scanner) scanAntigravity(now time.Time) []discovered {
 		found = append(found, discovered{projectName, item, activityAt.UnixMilli()})
 	}
 
-	for id := range s.antigravityCache {
-		if _, ok := seen[id]; !ok {
-			delete(s.antigravityCache, id)
+	for path := range s.antigravityCache {
+		if _, ok := seenPaths[path]; !ok {
+			delete(s.antigravityCache, path)
 		}
 	}
 	return found
@@ -227,9 +235,16 @@ func (s *Scanner) antigravitySummarySnapshot(now time.Time) ([]antigravitySummar
 	if s.AntigravityDB != "" {
 		_, statErr := os.Stat(s.AntigravityDB)
 		if statErr == nil {
+			stamp := statSQLite(s.AntigravityDB)
+			if s.antigravitySnap.valid && s.antigravitySnap.fromDB && stamp == s.antigravitySnap.dbStamp {
+				s.antigravitySnap.readAt = now
+				return s.antigravitySnap.summaries, true
+			}
 			read, err := readAntigravityDB(s.AntigravityDB)
 			if err == nil {
-				s.antigravitySnap = antigravitySnapshot{summaries: read, readAt: now, valid: true}
+				s.antigravitySnap = antigravitySnapshot{
+					summaries: read, readAt: now, dbStamp: stamp, fromDB: true, valid: true,
+				}
 				return read, true
 			}
 			if s.antigravitySnap.valid && now.Sub(s.antigravitySnap.readAt) <= antigravitySnapshotTTL {
@@ -246,9 +261,16 @@ func (s *Scanner) antigravitySummarySnapshot(now time.Time) ([]antigravitySummar
 	}
 
 	if s.AntigravityProto != "" {
+		stamp := statFile(s.AntigravityProto)
+		if s.antigravitySnap.valid && !s.antigravitySnap.fromDB && stamp.exists && stamp == s.antigravitySnap.protoStamp {
+			s.antigravitySnap.readAt = now
+			return s.antigravitySnap.summaries, true
+		}
 		read, err := readAntigravityProto(s.AntigravityProto)
 		if err == nil {
-			s.antigravitySnap = antigravitySnapshot{summaries: read, readAt: now, valid: true}
+			s.antigravitySnap = antigravitySnapshot{
+				summaries: read, readAt: now, protoStamp: stamp, fromDB: false, valid: true,
+			}
 			return read, true
 		}
 	}

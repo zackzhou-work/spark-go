@@ -23,10 +23,11 @@ const (
 )
 
 // cursorSnapshot is the last metadata read that worked, kept so a locked database doesn't empty
-// the list
+// the list and unchanged databases skip reopening SQLite.
 type cursorSnapshot struct {
 	headers []cursorHeader
 	readAt  time.Time
+	stamp   sqliteFileStamp
 	valid   bool
 }
 
@@ -134,9 +135,14 @@ func (s *Scanner) pruneCursorEvents(now time.Time) {
 // cursorHeaderSnapshot reads the headers, falling back to the last good read while Cursor holds
 // the database. fresh says whether a row may be trusted for state and jumping
 func (s *Scanner) cursorHeaderSnapshot(now time.Time) (headers []cursorHeader, readAt time.Time, fresh bool) {
+	stamp := statSQLite(s.CursorDB)
+	if s.cursorSnap.valid && stamp.db.exists && stamp == s.cursorSnap.stamp {
+		s.cursorSnap.readAt = now
+		return s.cursorSnap.headers, now, true
+	}
 	read, err := ReadCursorHeaders(s.CursorDB, now)
 	if err == nil {
-		s.cursorSnap = cursorSnapshot{headers: read, readAt: now, valid: true}
+		s.cursorSnap = cursorSnapshot{headers: read, readAt: now, stamp: stamp, valid: true}
 		return read, now, true
 	}
 	if s.cursorSnap.valid {
@@ -146,7 +152,7 @@ func (s *Scanner) cursorHeaderSnapshot(now time.Time) (headers []cursorHeader, r
 		if age <= cursorSnapshotTTL {
 			return s.cursorSnap.headers, s.cursorSnap.readAt, true
 		}
-		if _, statErr := os.Stat(s.CursorDB); statErr == nil {
+		if stamp.db.exists {
 			return s.cursorSnap.headers, s.cursorSnap.readAt, false
 		}
 	}

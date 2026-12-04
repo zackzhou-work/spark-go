@@ -518,20 +518,27 @@ func (t *codexThread) add(r CodexRollout) {
 
 // scanCodex turns each recent thread into a session
 func (s *Scanner) scanCodex(now time.Time) []discovered {
+	var procs procSnapshot
+	return s.scanCodexWithProcs(now, &procs)
+}
+
+func (s *Scanner) scanCodexWithProcs(now time.Time, procs *procSnapshot) []discovered {
 	root := s.CodexRoot
 	if root == "" {
 		return nil
 	}
 	if _, err := os.Stat(root); err != nil {
+		clear(s.codexRolloutCache)
 		return nil
 	}
-	alive := anyCodexProcess()
-	unread := UnreadCodexThreads(s.CodexHome)
-	names := CodexThreadNames(s.CodexHome)
+	alive := procs.hasProcess("codex")
+	unread := s.unreadCodexThreadsCached()
+	names := s.codexThreadNamesCached()
 	nowMs := now.UnixMilli()
 	cutoff := now.Add(-codexScanWindow)
 
 	threads := map[string]*codexThread{}
+	seenRollouts := map[string]struct{}{}
 	for _, day := range recentDayDirs(root, 14) {
 		entries, err := os.ReadDir(day)
 		if err != nil {
@@ -546,7 +553,9 @@ func (s *Scanner) scanCodex(now time.Time) []discovered {
 			if err != nil || info.ModTime().Before(cutoff) {
 				continue
 			}
-			rollout, ok := ReadCodexRollout(filepath.Join(day, name))
+			path := filepath.Join(day, name)
+			seenRollouts[path] = struct{}{}
+			rollout, ok := s.readCodexRolloutCached(path, stampFromInfo(info))
 			if !ok {
 				continue
 			}
@@ -564,6 +573,11 @@ func (s *Scanner) scanCodex(now time.Time) []discovered {
 				threads[threadID] = &codexThread{}
 			}
 			threads[threadID].add(rollout)
+		}
+	}
+	for path := range s.codexRolloutCache {
+		if _, ok := seenRollouts[path]; !ok {
+			delete(s.codexRolloutCache, path)
 		}
 	}
 
@@ -602,6 +616,50 @@ func (s *Scanner) scanCodex(now time.Time) []discovered {
 		found = append(found, discovered{projectName(cwd, title), item, rollout.LastModifiedMs})
 	}
 	return found
+}
+
+func (s *Scanner) codexThreadNamesCached() map[string]string {
+	stamp := statFile(CodexThreadIndexPath(s.CodexHome))
+	if !stamp.exists {
+		s.codexNamesStamp = fileStamp{}
+		s.codexNamesCache = nil
+		return nil
+	}
+	if stamp == s.codexNamesStamp && s.codexNamesCache != nil {
+		return s.codexNamesCache
+	}
+	names := CodexThreadNames(s.CodexHome)
+	s.codexNamesStamp = stamp
+	s.codexNamesCache = names
+	return names
+}
+
+func (s *Scanner) unreadCodexThreadsCached() map[string]bool {
+	stamp := statFile(CodexGlobalStatePath(s.CodexHome))
+	if !stamp.exists {
+		s.codexUnreadStamp = fileStamp{}
+		s.codexUnreadCache = nil
+		return nil
+	}
+	if stamp == s.codexUnreadStamp && s.codexUnreadCache != nil {
+		return s.codexUnreadCache
+	}
+	unread := UnreadCodexThreads(s.CodexHome)
+	s.codexUnreadStamp = stamp
+	s.codexUnreadCache = unread
+	return unread
+}
+
+func (s *Scanner) readCodexRolloutCached(path string, stamp fileStamp) (CodexRollout, bool) {
+	if s.codexRolloutCache == nil {
+		s.codexRolloutCache = map[string]codexRolloutCached{}
+	}
+	if cached, ok := s.codexRolloutCache[path]; ok && cached.stamp == stamp {
+		return cached.rollout, cached.ok
+	}
+	rollout, ok := ReadCodexRollout(path)
+	s.codexRolloutCache[path] = codexRolloutCached{stamp: stamp, rollout: rollout, ok: ok}
+	return rollout, ok
 }
 
 func signalCwd(s *CodexSignal) string {

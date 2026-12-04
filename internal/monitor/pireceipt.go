@@ -83,24 +83,54 @@ type piReceipts struct {
 // behind it is running: a session whose process is gone is over, whatever the file last
 // said, though the user's last input still counts as having seen it
 func ReadPiReceipts(dir string) piReceipts {
+	var procs procSnapshot
+	return readPiReceiptsWithCache(dir, nil, &procs)
+}
+
+func (s *Scanner) readPiReceiptsCached(dir string, procs *procSnapshot) piReceipts {
+	if s.piReceiptCache == nil {
+		s.piReceiptCache = map[string]piReceiptCached{}
+	}
+	return readPiReceiptsWithCache(dir, s.piReceiptCache, procs)
+}
+
+func readPiReceiptsWithCache(dir string, cache map[string]piReceiptCached, procs *procSnapshot) piReceipts {
 	out := piReceipts{live: map[string]piLive{}, seen: map[string]int64{}}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
+		if cache != nil {
+			clear(cache)
+		}
 		return out
 	}
 	nowMs := time.Now().UnixMilli()
 	alive := map[int]bool{}
-	var starts map[int]int64
+	var seen map[string]struct{}
+	if cache != nil {
+		seen = make(map[string]struct{}, len(entries))
+	}
 	for _, e := range entries {
 		if e.IsDir() || filepath.Ext(e.Name()) != ".json" {
 			continue
 		}
-		content, err := os.ReadFile(filepath.Join(dir, e.Name()))
-		if err != nil {
-			continue
-		}
+		path := filepath.Join(dir, e.Name())
 		var r PiReceipt
-		if json.Unmarshal(content, &r) != nil || r.SessionPath == "" {
+		var ok bool
+		if cache != nil {
+			seen[path] = struct{}{}
+			if info, infoErr := e.Info(); infoErr == nil {
+				stamp := stampFromInfo(info)
+				if cached, hit := cache[path]; hit && cached.stamp == stamp {
+					r, ok = cached.receipt, cached.ok
+				} else if content, readErr := os.ReadFile(path); readErr == nil {
+					ok = json.Unmarshal(content, &r) == nil && r.SessionPath != ""
+					cache[path] = piReceiptCached{stamp: stamp, receipt: r, ok: ok}
+				}
+			}
+		} else if content, readErr := os.ReadFile(path); readErr == nil {
+			ok = json.Unmarshal(content, &r) == nil && r.SessionPath != ""
+		}
+		if !ok {
 			continue
 		}
 		keys := []string{r.SessionPath}
@@ -121,10 +151,7 @@ func ReadPiReceipts(dir string) piReceipts {
 			if !processAliveCached(alive, r.PID) {
 				continue
 			}
-			if starts == nil {
-				starts = processStarts()
-			}
-			if !sameProcess(starts, r) {
+			if !sameProcess(procs.startsByPID(), r) {
 				// The pid answers, but not the process that wrote this: a crashed pi whose pid
 				// was reused. Its state is worthless, though its last input still counts as a look
 				continue
@@ -132,6 +159,13 @@ func ReadPiReceipts(dir string) piReceipts {
 		}
 		for _, k := range keys {
 			out.live[k] = piLive{Status: r.State, BlockKind: r.BlockKind, Tool: r.Tool, PID: r.PID}
+		}
+	}
+	if cache != nil {
+		for path := range cache {
+			if _, ok := seen[path]; !ok {
+				delete(cache, path)
+			}
 		}
 	}
 	return out

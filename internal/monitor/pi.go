@@ -562,6 +562,11 @@ func (s *Scanner) readPiSession(path string) (PiSession, bool) {
 // scanPi turns recent pi sessions into sessions. Sub-agent sessions live in a directory
 // under their parent's file, so only the files directly in a project directory count
 func (s *Scanner) scanPi(now time.Time) []discovered {
+	var procs procSnapshot
+	return s.scanPiWithProcs(now, &procs)
+}
+
+func (s *Scanner) scanPiWithProcs(now time.Time, procs *procSnapshot) []discovered {
 	root := s.PiRoot
 	if root == "" {
 		return nil
@@ -570,7 +575,7 @@ func (s *Scanner) scanPi(now time.Time) []discovered {
 	if err != nil {
 		return nil
 	}
-	signals := ReadPiReceipts(s.PiReceiptDir)
+	signals := s.readPiReceiptsCached(s.PiReceiptDir, procs)
 	terminals := s.herdrTerminals(now)
 	cutoff := now.Add(-piScanWindow)
 
